@@ -2,32 +2,30 @@ package com.example.safetyapp;
 
 import android.annotation.SuppressLint;
 import android.content.Intent;
+import android.graphics.LinearGradient;
+import android.graphics.Shader;
 import android.os.Bundle;
+import android.text.TextPaint;
 import android.text.TextUtils;
+import android.text.method.HideReturnsTransformationMethod;
+import android.text.method.PasswordTransformationMethod;
 import android.util.Log;
 import android.view.View;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.ProgressBar;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
-import com.facebook.AccessToken;
-import com.facebook.CallbackManager;
-import com.facebook.FacebookCallback;
-import com.facebook.FacebookException;
-import com.facebook.FacebookSdk;
-import com.facebook.appevents.AppEventsLogger;
-import com.facebook.login.LoginManager;
-import com.facebook.login.LoginResult;
 import com.google.android.gms.auth.api.signin.*;
 import com.google.android.gms.common.api.ApiException;
 import com.google.android.gms.tasks.Task;
 import com.google.firebase.auth.*;
-
-import java.util.Arrays;
+import com.google.firebase.FirebaseNetworkException;
 
 public class LoginActivity extends AppCompatActivity {
 
@@ -38,19 +36,27 @@ public class LoginActivity extends AppCompatActivity {
     private ProgressBar progressBar;
     private FirebaseAuth mAuth;
     private GoogleSignInClient mGoogleSignInClient;
-    private CallbackManager callbackManager;
+    private boolean isPasswordVisible = false;
 
     @SuppressLint("MissingInflatedId")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // Initialize Facebook SDK
-        FacebookSdk.sdkInitialize(getApplicationContext());
-        AppEventsLogger.activateApp(getApplication());
-        callbackManager = CallbackManager.Factory.create();
-
         setContentView(R.layout.activity_login);
+
+        // Apply gradient to welcome text
+        TextView welcomeText = findViewById(R.id.welcomeText);
+        TextPaint paint = welcomeText.getPaint();
+        float width = paint.measureText(welcomeText.getText().toString());
+
+        Shader textShader = new LinearGradient(0, 0, width, welcomeText.getTextSize(),
+                new int[]{
+                    0xFF667eea,
+                    0xFF764ba2,
+                    0xFFf093fb
+                }, null, Shader.TileMode.CLAMP);
+        welcomeText.getPaint().setShader(textShader);
 
         // Firebase Auth
         mAuth = FirebaseAuth.getInstance();
@@ -59,6 +65,24 @@ public class LoginActivity extends AppCompatActivity {
         etEmail = findViewById(R.id.inputEmail);
         etPassword = findViewById(R.id.inputPassword);
         progressBar = findViewById(R.id.progress_bar);
+
+        // Password visibility toggle
+        ImageView togglePasswordVisibility = findViewById(R.id.togglePasswordVisibility);
+        togglePasswordVisibility.setOnClickListener(v -> {
+            if (isPasswordVisible) {
+                // Hide password
+                etPassword.setTransformationMethod(PasswordTransformationMethod.getInstance());
+                togglePasswordVisibility.setImageResource(R.drawable.ic_eye_closed);
+                isPasswordVisible = false;
+            } else {
+                // Show password
+                etPassword.setTransformationMethod(HideReturnsTransformationMethod.getInstance());
+                togglePasswordVisibility.setImageResource(R.drawable.ic_eye_open);
+                isPasswordVisible = true;
+            }
+            // Move cursor to end of text
+            etPassword.setSelection(etPassword.getText().length());
+        });
 
         // Google Sign-In
         GoogleSignInOptions gso = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
@@ -71,8 +95,7 @@ public class LoginActivity extends AppCompatActivity {
         findViewById(R.id.btnLogin).setOnClickListener(v -> attemptLogin());
         findViewById(R.id.btnNewAccount).setOnClickListener(v -> startActivity(new Intent(this, SignupActivity.class)));
         findViewById(R.id.googleSignInBtn).setOnClickListener(v -> signInWithGoogle());
-        findViewById(R.id.forgetPassword).setOnClickListener(v -> showForgotPasswordDialog());
-        findViewById(R.id.btnFacebook).setOnClickListener(v -> signInWithFacebook());
+        findViewById(R.id.forgetPassword).setOnClickListener(v -> startActivity(new Intent(this, ResetPasswordActivity.class)));
     }
 
     private void attemptLogin() {
@@ -126,77 +149,6 @@ public class LoginActivity extends AppCompatActivity {
                 });
     }
 
-    private void signInWithFacebook() {
-        LoginManager.getInstance().logInWithReadPermissions(this, Arrays.asList("email", "public_profile"));
-        LoginManager.getInstance().registerCallback(callbackManager, new FacebookCallback<LoginResult>() {
-            @Override
-            public void onSuccess(LoginResult loginResult) {
-                handleFacebookAccessToken(loginResult.getAccessToken());
-            }
-
-            @Override
-            public void onCancel() {
-                Toast.makeText(LoginActivity.this, "Facebook login cancelled", Toast.LENGTH_SHORT).show();
-            }
-
-            @Override
-            public void onError(FacebookException error) {
-                Toast.makeText(LoginActivity.this, "Facebook login error: " + error.getMessage(), Toast.LENGTH_LONG).show();
-                error.printStackTrace();
-            }
-        });
-    }
-
-    private void handleFacebookAccessToken(AccessToken token) {
-        Log.d(TAG, "handleFacebookAccessToken:" + token);
-        AuthCredential credential = FacebookAuthProvider.getCredential(token.getToken());
-        mAuth.signInWithCredential(credential)
-                .addOnCompleteListener(this, task -> {
-                    if (task.isSuccessful()) {
-                        Toast.makeText(LoginActivity.this, "Facebook login success!", Toast.LENGTH_SHORT).show();
-                        navigateToMain();
-                    } else {
-                        Exception e = task.getException();
-                        Toast.makeText(LoginActivity.this, "Facebook auth failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                        Log.e(TAG, "Facebook sign-in error", e);
-                        e.printStackTrace();
-                    }
-                });
-    }
-
-    private void showForgotPasswordDialog() {
-        EditText emailInput = new EditText(this);
-        emailInput.setHint("Enter your registered email");
-
-        new AlertDialog.Builder(this)
-                .setTitle("Reset Password")
-                .setMessage("We'll send a reset link to your email.")
-                .setView(emailInput)
-                .setPositiveButton("Send", (dialog, which) -> {
-                    String email = emailInput.getText().toString().trim();
-                    if (!TextUtils.isEmpty(email)) {
-                        sendResetEmail(email);
-                    } else {
-                        Toast.makeText(this, "Please enter your email.", Toast.LENGTH_SHORT).show();
-                    }
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
-    }
-
-    private void sendResetEmail(String email) {
-        mAuth.sendPasswordResetEmail(email)
-                .addOnCompleteListener(task -> {
-                    if (task.isSuccessful()) {
-                        Toast.makeText(this, "Reset link sent to your email.", Toast.LENGTH_LONG).show();
-                    } else {
-                        Exception e = task.getException();
-                        Toast.makeText(this, "Error: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                        e.printStackTrace();
-                    }
-                });
-    }
-
     private void navigateToMain() {
         startActivity(new Intent(this, MainActivity.class));
         finish();
@@ -205,11 +157,6 @@ public class LoginActivity extends AppCompatActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-
-        // Facebook callback
-        if (callbackManager != null) {
-            callbackManager.onActivityResult(requestCode, resultCode, data);
-        }
 
         // Google sign-in
         if (requestCode == RC_SIGN_IN) {

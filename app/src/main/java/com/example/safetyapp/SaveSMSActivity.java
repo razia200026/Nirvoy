@@ -35,7 +35,7 @@ public class SaveSMSActivity extends BaseActivity {
     private ContactsAdapter adapter;
     private List<Contact> contacts = new ArrayList<>();
 
-    private TextView tvNoContacts;
+    private View tvNoContacts;
     private RecyclerView rvContacts;
     private Button btnAddContact, btnSaveMessage;
     private EditText etEmergencyMessage;
@@ -47,7 +47,9 @@ public class SaveSMSActivity extends BaseActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setupLayout(R.layout.activity_save_sms, "Emergency Contacts & Save SMS", true,R.id.nav_home);
+
+        // Setup layout with toolbar, back button, and no bottom nav
+        setupLayout(R.layout.activity_save_sms, "Emergency Contacts", true, R.id.nav_home, false);
 
         currentUser = FirebaseAuth.getInstance().getCurrentUser();
         if (currentUser == null) {
@@ -69,17 +71,12 @@ public class SaveSMSActivity extends BaseActivity {
 
         rvContacts.setLayoutManager(new LinearLayoutManager(this));
         adapter = new ContactsAdapter(contacts, this::deleteContact, this::editContact);
-//        adapter = new ContactsAdapter(contacts, this::deleteContact);
         rvContacts.setAdapter(adapter);
 
         loadEmergencyContacts();
         loadSavedMessage();
 
-        String[] countdownOptions = {"5 sec", "10 sec", "30 sec", "Send Immediately"};
-        ArrayAdapter<String> spinnerAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, countdownOptions);
-        spinnerCountdown.setAdapter(spinnerAdapter);
         btnAddContact.setOnClickListener(this::showContactOptionsMenu);
-
 
         btnSaveMessage.setOnClickListener(v -> {
             String message = etEmergencyMessage.getText().toString().trim();
@@ -90,10 +87,11 @@ public class SaveSMSActivity extends BaseActivity {
 
             int countdownSeconds;
             switch (spinnerCountdown.getSelectedItemPosition()) {
-                case 0: countdownSeconds = 5; break;
-                case 1: countdownSeconds = 10; break;
-                case 2: countdownSeconds = 30; break;
-                default: countdownSeconds = 0; break;
+                case 1: countdownSeconds = 5; break;
+                case 2: countdownSeconds = 10; break;
+                case 3: countdownSeconds = 30; break;
+                case 4: countdownSeconds = 0; break;
+                default: countdownSeconds = 5; break;
             }
 
             DatabaseReference userRef = FirebaseDatabase.getInstance()
@@ -108,7 +106,6 @@ public class SaveSMSActivity extends BaseActivity {
                     .addOnSuccessListener(unused -> Toast.makeText(this, "Message & Countdown saved", Toast.LENGTH_SHORT).show())
                     .addOnFailureListener(e -> Toast.makeText(this, "Failed to save data", Toast.LENGTH_SHORT).show());
         });
-
     }
 
     private void loadSavedMessage() {
@@ -191,8 +188,6 @@ public class SaveSMSActivity extends BaseActivity {
 
     private void addContact(Contact contact) {
         String phone = contact.getPhone().trim();
-
-        // Add +880 if missing
         if (!phone.startsWith("+")) {
             if (phone.startsWith("0")) {
                 phone = "+880" + phone.substring(1);
@@ -200,9 +195,7 @@ public class SaveSMSActivity extends BaseActivity {
                 phone = "+880" + phone;
             }
         }
-
         contact.setPhone(phone);
-
         dbRef.push().setValue(contact)
                 .addOnSuccessListener(unused -> Toast.makeText(this, "Contact added!", Toast.LENGTH_SHORT).show())
                 .addOnFailureListener(e -> Toast.makeText(this, "Failed to add contact", Toast.LENGTH_SHORT).show());
