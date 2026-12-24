@@ -93,7 +93,7 @@ Nirvoy addresses these challenges through:
 - **5-second update intervals**, every 30 seconds after the first 15 minutes of an SOS
 - **High accuracy mode** (8-15 meters in urban areas)
 - **Battery efficient** location requests
-- **Web-based tracking interface** at `https://safetyapp-2042f.web.app/track?id={shareId}`: how old and how
+- **Web-based tracking interface** at `https://nirvoy-app.web.app/track?id={shareId}`: how old and how
   exact the position is, the battery level, Google Maps and call buttons, in Bangla and English
 - **Links stop working after 24 hours** for privacy
 
@@ -289,32 +289,33 @@ cd Safety-App
 
 ### Step 2: Firebase Configuration
 
+The repository is connected to the Firebase project `nirvoy-app`. Google login only works in builds whose
+signing key is known there: add the SHA-1 of yours under **Project settings**, then download
+`google-services.json` again.
+
+To use a project of your own:
+
 1. **Create Firebase Project**
-   - Go to [Firebase Console](https://console.firebase.google.com)
-   - Create new project named "Safety-App"
+   - Go to [Firebase Console](https://console.firebase.google.com) and create a project
 
-2. **Add Android App**
-   - Package name: `com.example.safetyapp`
-   - Download `google-services.json`
-   - Place in `Safety-App/app/` directory
-
-3. **Enable Firebase Services**
-   - **Authentication** → Enable Email/Password and Google. Google also needs the SHA-1 of your signing
-     key under Project settings
+2. **Enable Firebase Services**
+   - **Authentication** → Enable Email/Password and Google
    - **Realtime Database** → Create database in **locked mode** (test mode lets anyone read all user data)
-   - **Hosting** → Initialize for web tracking interface
 
-4. **Deploy Web Tracking Interface**
+3. **Add Android App**
+   - Package name `com.example.safetyapp`, with the SHA-1 of your signing key
+   - Download `google-services.json` and place it in the `app/` directory
+
+4. **Add Web App** for the tracking page, and put your project in these places
+   - [`public/live_tracker.html`](public/live_tracker.html): the configuration in `firebase.initializeApp`
+   - `LiveLocationSession.java`: the address in `PAGE_URL`
+   - `.firebaserc`: the project ID
+
+5. **Deploy the Database Rules and the Tracking Page**
+
+   The rules are in [`database.rules.json`](database.rules.json). Never leave the database open:
    ```bash
-   firebase init hosting
-   firebase deploy --only hosting
-   ```
-
-5. **Deploy the Database Rules**
-
-   The rules are in [`database.rules.json`](database.rules.json). Deploy them, never leave the database open:
-   ```bash
-   firebase deploy --only database
+   firebase deploy --only database,hosting
    ```
 
 ### Step 3: Build Project

@@ -23,7 +23,7 @@ import java.util.TimeZone;
 public class SosMessageTest {
 
     private static final long NOW = 1_800_000_000_000L; // 2027-01-15 14:00 in Dhaka
-    private static final String LINK = "https://safetyapp-2042f.web.app/track?id=AbCdEfGhIjKlMnOpQrStUv";
+    private static final String LINK = "https://nirvoy-app.web.app/track?id=AbCdEfGhIjKlMnOpQrStUv";
 
     private final TimeZone zone = TimeZone.getDefault();
 

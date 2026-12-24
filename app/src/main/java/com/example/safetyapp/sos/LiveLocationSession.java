@@ -31,7 +31,7 @@ public final class LiveLocationSession {
 
     private static final String TAG = "LiveLocationSession";
     private static final String SESSIONS = "LiveLocations";
-    private static final String PAGE_URL = "https://safetyapp-2042f.web.app/track?id=";
+    private static final String PAGE_URL = "https://nirvoy-app.web.app/track?id=";
     private static final long LIFETIME_MS = 24 * 60 * 60_000;
 
     private final String shareId;

@@ -210,11 +210,11 @@
             broken = true;
         } else {
             firebase.initializeApp({
-                apiKey: "AIzaSyAu_zOKuB4-pU_iRFEjpHeNLLQMMmz6K30",
-                authDomain: "safetyapp-2042f.firebaseapp.com",
-                databaseURL: "https://safetyapp-2042f-default-rtdb.firebaseio.com",
-                projectId: "safetyapp-2042f",
-                appId: "1:551439184857:android:46ee289047761b1d895fc8"
+                apiKey: "AIzaSyA6hCn0DzkttyX2JPaRFmPxELrKukxDXFU",
+                authDomain: "nirvoy-app.firebaseapp.com",
+                databaseURL: "https://nirvoy-app-default-rtdb.asia-southeast1.firebasedatabase.app",
+                projectId: "nirvoy-app",
+                appId: "1:676749060052:web:8acd248d133527cd43d841"
             });
             const database = firebase.database();
             database.ref('.info/serverTimeOffset').on('value', offset => { clockOffset = offset.val() || 0; });
