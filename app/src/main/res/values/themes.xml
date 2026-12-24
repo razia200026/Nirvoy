@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.SafetyApp" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="Theme.SafetyApp" parent="Theme.Material3Expressive.DayNight.NoActionBar">
         <item name="colorPrimary">@color/primary</item>
         <item name="colorOnPrimary">@color/on_primary</item>
         <item name="colorPrimaryContainer">@color/primary_container</item>
@@ -34,25 +34,68 @@
         <item name="colorSurfaceInverse">@color/inverse_surface</item>
         <item name="colorOnSurfaceInverse">@color/inverse_on_surface</item>
         <item name="colorPrimaryInverse">@color/inverse_primary</item>
+        <!-- Material's own text colours are fixed. These follow the colours above and in the themes below. -->
+        <item name="android:textColorPrimary">?attr/colorOnSurface</item>
+        <item name="android:textColorSecondary">?attr/colorOnSurfaceVariant</item>
+        <item name="android:textColorTertiary">?attr/colorOnSurfaceVariant</item>
+        <item name="android:textColorAlertDialogListItem">?attr/colorOnSurface</item>
         <!-- Chosen entries in dialogs, in the same colour as on screens -->
         <item name="colorControlActivated">?attr/colorPrimary</item>
+
+        <item name="textAppearanceDisplayLarge">@style/TextAppearance.App.DisplayLarge</item>
+        <item name="textAppearanceDisplayMedium">@style/TextAppearance.App.DisplayMedium</item>
+        <item name="textAppearanceDisplaySmall">@style/TextAppearance.App.DisplaySmall</item>
+        <item name="textAppearanceHeadlineLarge">@style/TextAppearance.App.HeadlineLarge</item>
+        <item name="textAppearanceHeadlineMedium">@style/TextAppearance.App.HeadlineMedium</item>
+        <item name="textAppearanceHeadlineSmall">@style/TextAppearance.App.HeadlineSmall</item>
+        <item name="textAppearanceTitleLarge">@style/TextAppearance.App.TitleLarge</item>
+        <item name="textAppearanceTitleMedium">@style/TextAppearance.App.TitleMedium</item>
+        <item name="textAppearanceTitleSmall">@style/TextAppearance.App.TitleSmall</item>
+        <item name="textAppearanceBodyLarge">@style/TextAppearance.App.BodyLarge</item>
+        <item name="textAppearanceBodyMedium">@style/TextAppearance.App.BodyMedium</item>
+        <item name="textAppearanceBodySmall">@style/TextAppearance.App.BodySmall</item>
+        <item name="textAppearanceLabelLarge">@style/TextAppearance.App.LabelLarge</item>
+        <item name="textAppearanceLabelMedium">@style/TextAppearance.App.LabelMedium</item>
+        <item name="textAppearanceLabelSmall">@style/TextAppearance.App.LabelSmall</item>
         <!-- "Skip" instead of "SKIP", like on all other buttons -->
-        <item name="actionMenuTextAppearance">@style/TextAppearance.Material3.LabelLarge</item>
+        <item name="actionMenuTextAppearance">@style/TextAppearance.App.LabelLarge</item>
+        <item name="toolbarStyle">@style/Widget.App.Toolbar</item>
     </style>
 
-    <style name="Theme.SafetyApp.Splash">
-        <item name="android:windowBackground">@color/logo_navy</item>
+    <!-- What Android shows while the app starts -->
+    <style name="Theme.SafetyApp.Start" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/primary_brand</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.SafetyApp</item>
     </style>
 
-    <!-- The SOS screen looks the same in light and dark mode. -->
+    <!-- White on blue, in light and in dark mode -->
+    <style name="Theme.SafetyApp.Welcome">
+        <item name="android:windowBackground">@drawable/ic_launcher_background</item>
+        <item name="colorPrimary">@color/on_logo</item>
+        <item name="colorOnPrimary">@color/logo_bottom</item>
+        <item name="colorOnSurface">@color/on_logo</item>
+        <item name="colorOnSurfaceVariant">@color/on_logo</item>
+        <item name="colorOutlineVariant">@color/on_logo</item>
+    </style>
+
+    <!-- White on red. Dialogs on top of it use the normal theme. -->
     <style name="Theme.SafetyApp.Sos">
-        <item name="android:windowBackground">@color/sos_background</item>
+        <item name="android:windowBackground">@drawable/sos_background</item>
+        <item name="colorPrimary">@color/on_sos</item>
+        <item name="colorOnPrimary">@color/sos_dark</item>
+        <item name="colorOnSurface">@color/on_sos</item>
+        <item name="colorOnSurfaceVariant">@color/on_sos</item>
+        <item name="colorOutlineVariant">@color/on_sos</item>
+        <item name="colorSecondaryContainer">@color/sos_line</item>
+        <item name="colorOnSecondaryContainer">@color/on_sos</item>
+        <item name="colorSurfaceContainer">@color/sos_card</item>
     </style>
 
     <!-- The photo cropper draws its own toolbar and does not know about the status bar. -->
     <style name="Theme.SafetyApp.Crop" parent="Theme.AppCompat.DayNight.DarkActionBar">
-        <item name="colorPrimary">@color/logo_navy</item>
-        <item name="colorPrimaryDark">@color/logo_navy</item>
+        <item name="colorPrimary">@color/logo_bottom</item>
+        <item name="colorPrimaryDark">@color/logo_bottom</item>
         <item name="android:fitsSystemWindows">true</item>
     </style>
 </resources>

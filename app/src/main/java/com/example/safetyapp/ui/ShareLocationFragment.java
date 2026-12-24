@@ -12,20 +12,19 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
 
 import com.example.safetyapp.LocationTrackingService;
 import com.example.safetyapp.R;
 import com.example.safetyapp.helper.LocationServiceChecker;
-import com.example.safetyapp.sos.LiveLocationSession;
+import com.example.safetyapp.helper.Share;
 import com.example.safetyapp.sos.LocationFeed;
 import com.example.safetyapp.sos.SosStore;
-import com.google.firebase.auth.FirebaseAuth;
-import com.google.firebase.auth.FirebaseUser;
 
 import java.util.function.Consumer;
 
 /** Shares the location on a live map. That goes on in LocationTrackingService when this is closed. */
-public class ShareLocationFragment extends SmsFragment {
+public class ShareLocationFragment extends Fragment {
 
     private Consumer<String> afterPermission;
     private final ActivityResultLauncher<String[]> permission = registerForActivityResult(
@@ -41,24 +40,19 @@ public class ShareLocationFragment extends SmsFragment {
 
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
-        if (user != null) LiveLocationSession.deleteOld(user.getUid());
-
         TextView status = view.findViewById(R.id.tv_share_status);
         View stop = view.findViewById(R.id.btn_share_stop);
         LocationTrackingService.link().observe(getViewLifecycleOwner(), link -> {
             status.setText(link == null ? R.string.share_off : R.string.share_on);
             status.setCompoundDrawablesRelativeWithIntrinsicBounds(
-                    link == null ? R.drawable.icon_location : R.drawable.icon_check, 0, 0, 0);
+                    link == null ? R.drawable.icon_location : R.drawable.icon_done, 0, 0, 0);
             stop.setVisibility(link == null ? View.GONE : View.VISIBLE);
         });
         stop.setOnClickListener(v -> LocationTrackingService.stop(requireContext()));
-        view.findViewById(R.id.btn_share_sms).setOnClickListener(v -> {
-            if (SosStore.get(requireContext()).contacts().isEmpty()) show(R.string.message_no_contacts);
-            else share(text -> sendSms(SosStore.get(requireContext()).contacts(), text, null));
-        });
-        view.findViewById(R.id.btn_share_whatsapp).setOnClickListener(v ->
-                share(text -> shareOnWhatsApp(requireContext(), text)));
+        view.findViewById(R.id.btn_share_sms).setOnClickListener(v -> share(text ->
+                Share.bySms(requireContext(), SosStore.get(requireContext()).contacts(), text)));
+        view.findViewById(R.id.btn_share_other).setOnClickListener(v -> share(text ->
+                Share.withAnotherApp(requireContext(), text)));
     }
 
     /** Starts sharing, or uses the link of the sharing that is already going on. */

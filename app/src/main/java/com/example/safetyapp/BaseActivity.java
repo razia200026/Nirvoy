@@ -5,13 +5,13 @@ import android.os.Bundle;
 
 import androidx.activity.EdgeToEdge;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AppCompatActivity;
 
+import com.example.safetyapp.account.WelcomeActivity;
 import com.example.safetyapp.sos.SosSync;
 import com.google.firebase.auth.FirebaseAuth;
 
 /** A screen for signed-in users. While one is visible, the phone's copy of the SOS data is kept current. */
-public abstract class BaseActivity extends AppCompatActivity {
+public abstract class BaseActivity extends LanguageActivity {
 
     protected FirebaseAuth mAuth;
     private SosSync sosSync;
@@ -28,7 +28,7 @@ public abstract class BaseActivity extends AppCompatActivity {
     protected void onStart() {
         super.onStart();
         if (mAuth.getCurrentUser() == null) {
-            openLogin();
+            openWelcome();
         } else {
             sosSync.start(mAuth.getCurrentUser());
         }
@@ -40,8 +40,8 @@ public abstract class BaseActivity extends AppCompatActivity {
         sosSync.stop();
     }
 
-    private void openLogin() {
-        startActivity(new Intent(this, LoginActivity.class)
+    protected void openWelcome() {
+        startActivity(new Intent(this, WelcomeActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         finish();
     }

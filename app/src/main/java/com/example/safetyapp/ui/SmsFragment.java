@@ -1,9 +1,6 @@
 package com.example.safetyapp.ui;
 
 import android.Manifest;
-import android.content.ActivityNotFoundException;
-import android.content.Context;
-import android.content.Intent;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
@@ -19,7 +16,7 @@ import com.example.safetyapp.sos.SmsGateway;
 import java.util.List;
 import java.util.function.Consumer;
 
-/** A screen that sends messages. Asks for the permission if needed, then carries on by itself. */
+/** A screen that sends test messages. Asks for the permission if needed, then carries on by itself. */
 public abstract class SmsFragment extends Fragment {
 
     private Runnable afterPermission;
@@ -47,15 +44,5 @@ public abstract class SmsFragment extends Fragment {
         afterPermission = null;
         if (granted && next != null) next.run();
         else Toast.makeText(requireContext(), R.string.message_sms_refused, Toast.LENGTH_LONG).show();
-    }
-
-    /** WhatsApp cannot send by itself: the user picks the chats and presses send. */
-    public static void shareOnWhatsApp(Context context, String text) {
-        Intent share = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
-        try {
-            context.startActivity(new Intent(share).setPackage("com.whatsapp"));
-        } catch (ActivityNotFoundException e) {
-            context.startActivity(Intent.createChooser(share, null));
-        }
     }
 }

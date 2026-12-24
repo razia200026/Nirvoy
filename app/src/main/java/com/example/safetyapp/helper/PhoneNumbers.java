@@ -5,19 +5,15 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.telephony.PhoneNumberUtils;
-import android.telephony.TelephonyManager;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
 
 import com.example.safetyapp.R;
 
-import java.util.Locale;
-
 /** Turns what people type into a number that works for both SMS and WhatsApp, and calls numbers. */
 public final class PhoneNumbers {
 
-    private static final String DEFAULT_COUNTRY = "BD";
     private static final int MIN_DIGITS = 6;
 
     private PhoneNumbers() {
@@ -37,7 +33,7 @@ public final class PhoneNumbers {
             }
         }
         String number = cleaned.toString();
-        String country = countryOf(context);
+        String country = Country.home(context);
         String international = PhoneNumberUtils.formatNumberToE164(number, country);
         if (international != null) return international;
         // Older phones do not know every current prefix, such as 013 and 014.
@@ -59,18 +55,28 @@ public final class PhoneNumbers {
         return rest.matches("1[3-9]\\d{8}") ? "+880" + rest : "+" + rest;
     }
 
+    /** Whether the number belongs to this country. It has to start with its country code. */
+    public static boolean isFrom(String country, String number) {
+        // Country codes have one to three digits. Without the right one, the rest is a local number.
+        for (int digits = 1; digits <= 3 && digits + 1 < number.length(); digits++) {
+            String rest = number.substring(1 + digits);
+            if (number.equals(PhoneNumberUtils.formatNumberToE164(rest, country))) return true;
+        }
+        return false;
+    }
+
+    /** Easier to read, such as "+44 7911 123456". */
+    public static String pretty(Context context, String number) {
+        String formatted = PhoneNumberUtils.formatNumber(number, Country.home(context));
+        return formatted == null ? number : formatted;
+    }
+
     /** Opens the phone app with the number filled in. Tablets may not have one. */
     public static void dial(Context context, String number) {
         try {
-            context.startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + number)));
+            context.startActivity(new Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)));
         } catch (ActivityNotFoundException e) {
             Toast.makeText(context, R.string.no_phone_app, Toast.LENGTH_LONG).show();
         }
-    }
-
-    private static String countryOf(Context context) {
-        TelephonyManager telephony = context.getSystemService(TelephonyManager.class);
-        String country = telephony == null ? "" : telephony.getSimCountryIso();
-        return country == null || country.isEmpty() ? DEFAULT_COUNTRY : country.toUpperCase(Locale.US);
     }
 }

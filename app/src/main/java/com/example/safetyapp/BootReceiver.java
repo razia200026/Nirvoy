@@ -11,6 +11,7 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
 
+import com.example.safetyapp.helper.AppLanguage;
 import com.example.safetyapp.sos.Notifications;
 import com.example.safetyapp.sos.SosService;
 
@@ -38,11 +39,11 @@ public class BootReceiver extends BroadcastReceiver {
     }
 
     private void showVoicePaused(Context context) {
-        Context texts = ContextCompat.getContextForLanguage(context);
+        Context texts = AppLanguage.context(context);
         try {
             NotificationManagerCompat.from(context).notify(Notifications.VOICE_PAUSED,
                     new NotificationCompat.Builder(context, Notifications.CHANNEL_GUARD)
-                            .setSmallIcon(R.drawable.ic_microphone)
+                            .setSmallIcon(R.drawable.icon_mic)
                             .setContentTitle(texts.getString(R.string.voice_paused_title))
                             .setContentText(texts.getString(R.string.voice_paused_text))
                             .setContentIntent(PendingIntent.getActivity(context, 0,

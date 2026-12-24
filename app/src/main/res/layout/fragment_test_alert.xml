@@ -1,39 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:fillViewport="true">
+    android:layout_height="match_parent">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center"
         android:orientation="vertical"
-        android:padding="@dimen/screen_padding">
+        android:paddingStart="@dimen/screen_padding"
+        android:paddingTop="8dp"
+        android:paddingEnd="@dimen/screen_padding"
+        android:paddingBottom="24dp">
 
         <ImageView
-            android:layout_width="72dp"
-            android:layout_height="72dp"
+            style="@style/Widget.App.Badge.Large"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="8dp"
             android:importantForAccessibility="no"
-            android:src="@drawable/icon_shield"
-            app:tint="?attr/colorPrimary" />
+            android:src="@drawable/icon_sms" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="16dp"
+            android:breakStrategy="balanced"
             android:gravity="center"
             android:text="@string/test_intro"
             android:textAppearance="?attr/textAppearanceBodyLarge" />
 
-        <Button
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_send_test"
             style="@style/Widget.App.Button.Tonal"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            tools:text="@string/contact_test_send" />
+            android:text="@string/contact_test_send" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:breakStrategy="balanced"
+            android:gravity="center"
+            android:text="@string/test_later"
+            android:textAppearance="?attr/textAppearanceBodyMedium" />
+
     </LinearLayout>
-</ScrollView>
+</androidx.core.widget.NestedScrollView>

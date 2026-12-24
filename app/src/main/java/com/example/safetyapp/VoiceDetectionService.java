@@ -19,6 +19,7 @@ import android.util.Log;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 
+import com.example.safetyapp.helper.AppLanguage;
 import com.example.safetyapp.helper.BackgroundKeywordDetector;
 import com.example.safetyapp.sos.Notifications;
 import com.example.safetyapp.sos.SosService;
@@ -55,7 +56,7 @@ public class VoiceDetectionService extends Service {
     }
 
     private static SharedPreferences settings(Context context) {
-        return context.getSharedPreferences(SosService.SETTINGS, MODE_PRIVATE);
+        return context.getSharedPreferences(SosService.THIS_PHONE, MODE_PRIVATE); // It is allowed here, and only here.
     }
 
     /** Call from a visible screen, like {@link #turnOn}. */
@@ -234,7 +235,7 @@ public class VoiceDetectionService extends Service {
             // Channel for ongoing monitoring (low priority)
             NotificationChannel channel = new NotificationChannel(
                     CHANNEL_ID,
-                    ContextCompat.getContextForLanguage(this).getString(R.string.voice_experimental),
+                    AppLanguage.context(this).getString(R.string.voice_experimental),
                     NotificationManager.IMPORTANCE_LOW
             );
             channel.setShowBadge(false);
@@ -247,7 +248,7 @@ public class VoiceDetectionService extends Service {
     }
 
     private Notification createNotification(int text) {
-        Context texts = ContextCompat.getContextForLanguage(this);
+        Context texts = AppLanguage.context(this);
         Intent notificationIntent = Screen.VOICE.intent(this);
         PendingIntent pendingIntent = PendingIntent.getActivity(
                 this,
@@ -259,7 +260,7 @@ public class VoiceDetectionService extends Service {
         return new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setContentTitle(texts.getString(R.string.voice_experimental))
                 .setContentText(texts.getString(text))
-                .setSmallIcon(R.drawable.ic_microphone)
+                .setSmallIcon(R.drawable.icon_mic)
                 .setContentIntent(pendingIntent)
                 .setOngoing(true)
                 .setPriority(NotificationCompat.PRIORITY_LOW)

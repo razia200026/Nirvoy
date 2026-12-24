@@ -18,10 +18,10 @@ import android.util.Log;
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.ServiceCompat;
-import androidx.core.content.ContextCompat;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
+import com.example.safetyapp.helper.AppLanguage;
 import com.example.safetyapp.sos.LiveLocationSession;
 import com.example.safetyapp.sos.LocationFeed;
 import com.example.safetyapp.sos.Notifications;
@@ -78,7 +78,7 @@ public class LocationTrackingService extends Service implements LiveLocationSess
             stopSelf();
             return START_NOT_STICKY;
         }
-        if (livePage != null) livePage.close();
+        if (livePage != null) livePage.close(false);
         try {
             ServiceCompat.startForeground(this, Notifications.LOCATION_SHARE, createNotification(),
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
@@ -122,7 +122,7 @@ public class LocationTrackingService extends Service implements LiveLocationSess
     public void onDestroy() {
         handler.removeCallbacksAndMessages(null);
         locationFeed.stop();
-        if (livePage != null) livePage.close();
+        if (livePage != null) livePage.close(false);
         LINK.setValue(null);
         super.onDestroy();
     }
@@ -139,13 +139,13 @@ public class LocationTrackingService extends Service implements LiveLocationSess
         PendingIntent stop = PendingIntent.getService(this, 0,
                 new Intent(this, LocationTrackingService.class).setAction(ACTION_STOP),
                 PendingIntent.FLAG_IMMUTABLE);
-        Context texts = ContextCompat.getContextForLanguage(this);
+        Context texts = AppLanguage.context(this);
         return new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setContentTitle(texts.getString(R.string.share_on))
                 .setContentText(texts.getString(R.string.share_notification))
-                .setSmallIcon(R.drawable.ic_location)
+                .setSmallIcon(R.drawable.icon_share_location)
                 .setContentIntent(open)
-                .addAction(R.drawable.ic_stop_24, texts.getString(R.string.share_stop), stop)
+                .addAction(R.drawable.icon_stop, texts.getString(R.string.share_stop), stop)
                 .setOngoing(true)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .build();
@@ -153,7 +153,7 @@ public class LocationTrackingService extends Service implements LiveLocationSess
 
     private void createNotificationChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
-        String name = ContextCompat.getContextForLanguage(this).getString(R.string.share_channel);
+        String name = AppLanguage.context(this).getString(R.string.share_channel);
         getSystemService(NotificationManager.class).createNotificationChannel(
                 new NotificationChannel(CHANNEL_ID, name, NotificationManager.IMPORTANCE_HIGH));
     }

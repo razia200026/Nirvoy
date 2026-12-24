@@ -8,6 +8,7 @@ import android.view.WindowManager;
 import androidx.appcompat.app.AlertDialog;
 
 import com.example.safetyapp.R;
+import com.example.safetyapp.account.Account;
 import com.example.safetyapp.sos.SosPin;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputLayout;
@@ -20,7 +21,8 @@ public final class PinDialog {
 
     /** Lets the user choose a new PIN and stores it. */
     static void choose(Context context, Runnable onChosen) {
-        show(context, R.string.pin_choose, R.string.pin_forgot, (pin, field) -> {
+        int help = Account.isGuest() ? R.string.pin_forgot_guest : R.string.pin_forgot;
+        show(context, R.string.pin_choose, help, (pin, field) -> {
             if (pin.length() < SosPin.MIN_LENGTH) {
                 field.setError(context.getString(R.string.pin_too_short));
                 return false;

@@ -1,7 +1,6 @@
 package com.example.safetyapp.ui;
 
 import android.content.Context;
-import android.text.format.DateUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -15,6 +14,9 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.safetyapp.Contact;
 import com.example.safetyapp.R;
+import com.example.safetyapp.helper.Names;
+import com.example.safetyapp.helper.PhoneNumbers;
+import com.example.safetyapp.helper.Times;
 import com.example.safetyapp.sos.SosStore;
 
 import java.util.Objects;
@@ -64,7 +66,12 @@ class ContactsAdapter extends ListAdapter<Contact, ContactsAdapter.Holder> {
     @NonNull
     @Override
     public Holder onCreateViewHolder(@NonNull ViewGroup parent, int type) {
-        return new Holder(LayoutInflater.from(parent.getContext()).inflate(R.layout.item_contact, parent, false));
+        View view = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_contact, parent, false);
+        if (WindowSize.isNarrowerThan(330, parent.getContext())) { // The text needs the room below the initial too.
+            View test = view.findViewById(R.id.group_contact_test);
+            ((ViewGroup.MarginLayoutParams) test.getLayoutParams()).setMarginStart(0);
+        }
+        return new Holder(view);
     }
 
     @Override
@@ -72,13 +79,14 @@ class ContactsAdapter extends ListAdapter<Contact, ContactsAdapter.Holder> {
         Contact contact = getItem(position);
         Context context = holder.itemView.getContext();
         String name = contact.getName();
-        holder.initial.setText(name.substring(0, name.offsetByCodePoints(0, 1)));
+        holder.initial.setText(Names.initial(name));
         holder.name.setText(name);
-        holder.phone.setText(contact.getPhone());
+        holder.phone.setText(PhoneNumbers.pretty(context, contact.getPhone()));
         long testedAt = SosStore.get(context).testedAt(contact.getPhone());
         holder.tested.setText(testedAt == 0 ? context.getString(R.string.contact_not_tested)
-                : context.getString(R.string.contact_tested, DateUtils.formatDateTime(context, testedAt,
-                        DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_ABBREV_MONTH)));
+                : context.getString(R.string.contact_tested, Times.date(context, testedAt)));
+        holder.tested.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                testedAt == 0 ? 0 : R.drawable.icon_tested, 0, 0, 0);
         holder.test.setOnClickListener(v -> actions.test(contact));
         holder.more.setContentDescription(context.getString(R.string.contact_more, name));
         holder.more.setOnClickListener(v -> showMenu(v, contact));

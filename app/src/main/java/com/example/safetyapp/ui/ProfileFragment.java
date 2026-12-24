@@ -2,6 +2,7 @@ package com.example.safetyapp.ui;
 
 import android.Manifest;
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
@@ -23,17 +24,17 @@ import com.canhub.cropper.CropImageContractOptions;
 import com.canhub.cropper.CropImageOptions;
 import com.canhub.cropper.CropImageView;
 import com.example.safetyapp.R;
-import com.example.safetyapp.UserProfile;
+import com.example.safetyapp.account.Account;
+import com.example.safetyapp.account.UserProfile;
 import com.example.safetyapp.helper.PhoneNumbers;
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.imageview.ShapeableImageView;
 import com.google.android.material.textfield.MaterialAutoCompleteTextView;
 import com.google.android.material.textfield.TextInputLayout;
-import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.DatabaseReference;
-import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.ValueEventListener;
 
 import java.io.ByteArrayOutputStream;
@@ -67,7 +68,7 @@ public class ProfileFragment extends Fragment {
         @Override
         public void onCancelled(@NonNull DatabaseError error) {
             // After logging out this is expected.
-            if (FirebaseAuth.getInstance().getCurrentUser() != null) show(R.string.profile_not_loaded);
+            if (Account.current() != null) show(R.string.profile_not_loaded);
         }
     };
 
@@ -96,7 +97,7 @@ public class ProfileFragment extends Fragment {
         fields.add("medical/conditions", view.findViewById(R.id.et_conditions));
         fields.add("medical/medicines", view.findViewById(R.id.et_medicines));
         fields.restoreState(savedInstanceState);
-        photo.setOnClickListener(v -> cameraPermission.launch(Manifest.permission.CAMERA));
+        photo.setOnClickListener(v -> askAboutPhoto());
         view.findViewById(R.id.btn_save_profile).setOnClickListener(v -> save());
     }
 
@@ -116,10 +117,11 @@ public class ProfileFragment extends Fragment {
     @Override
     public void onStart() {
         super.onStart();
-        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        FirebaseUser user = Account.current();
         if (user == null) return;
-        ((TextView) requireView().findViewById(R.id.tv_profile_email)).setText(user.getEmail());
-        account = FirebaseDatabase.getInstance().getReference("Users").child(user.getUid());
+        ((TextView) requireView().findViewById(R.id.tv_profile_email))
+                .setText(user.isAnonymous() ? getString(R.string.profile_guest) : user.getEmail());
+        account = Account.data(user.getUid());
         account.addValueEventListener(listener); // The details can also change on another phone.
     }
 
@@ -132,7 +134,7 @@ public class ProfileFragment extends Fragment {
     private void show(DataSnapshot details) {
         for (String key : fields.keys()) {
             String value = UserProfile.valueOf(details, key);
-            FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+            FirebaseUser user = Account.current();
             if (key.equals("name") && value.isEmpty() && user != null) {
                 value = UserProfile.real(user.getDisplayName()); // From Google. An SOS uses it as well.
             }
@@ -161,6 +163,19 @@ public class ProfileFragment extends Fragment {
         String failure = getString(R.string.saved_on_phone_only);
         account.updateChildren(changes)
                 .addOnFailureListener(e -> Toast.makeText(app, failure, Toast.LENGTH_LONG).show());
+    }
+
+    private void askAboutPhoto() {
+        if (shownPhoto == null || shownPhoto.isEmpty()) {
+            cameraPermission.launch(Manifest.permission.CAMERA);
+            return;
+        }
+        ChoiceDialog.show(requireContext(), R.string.profile_photo_title,
+                new int[]{R.drawable.icon_camera, R.drawable.icon_delete},
+                new int[]{R.string.profile_photo, R.string.profile_photo_remove}, which -> {
+                    if (which == 0) cameraPermission.launch(Manifest.permission.CAMERA);
+                    else write(Collections.singletonMap(PHOTO, null));
+                });
     }
 
     private void pickPhoto(boolean withCamera) {
@@ -196,16 +211,24 @@ public class ProfileFragment extends Fragment {
     private void showPhoto(String encoded) {
         if (encoded.equals(shownPhoto)) return;
         shownPhoto = encoded;
+        Bitmap image = decode(encoded);
+        int padding = image != null ? 0 : getResources().getDimensionPixelSize(R.dimen.photo_padding);
+        photo.setContentPadding(padding, padding, padding, padding);
+        if (image != null) photo.setImageBitmap(image);
+        else photo.setImageResource(R.drawable.icon_person);
+        photo.setImageTintList(image != null ? null : ColorStateList.valueOf(
+                MaterialColors.getColor(photo, com.google.android.material.R.attr.colorOnPrimaryContainer)));
+    }
+
+    /** @return null if there is no photo, or none that can be shown */
+    @Nullable
+    private static Bitmap decode(String encoded) {
         try {
             byte[] image = Base64.decode(encoded, Base64.DEFAULT);
-            Bitmap bitmap = BitmapFactory.decodeByteArray(image, 0, image.length);
-            if (bitmap != null) {
-                photo.setImageBitmap(bitmap);
-                photo.setImageTintList(null);
-                photo.setContentPadding(0, 0, 0, 0);
-            }
+            return BitmapFactory.decodeByteArray(image, 0, image.length);
         } catch (IllegalArgumentException e) {
             Log.w(TAG, "The stored photo is unreadable", e);
+            return null;
         }
     }
 

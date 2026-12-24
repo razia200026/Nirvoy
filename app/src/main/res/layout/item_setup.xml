@@ -6,13 +6,27 @@
     android:layout_height="wrap_content"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingTop="12dp"
-    android:paddingBottom="12dp">
+    android:paddingStart="20dp"
+    android:paddingTop="14dp"
+    android:paddingEnd="16dp"
+    android:paddingBottom="14dp">
 
+    <ImageView
+        android:id="@+id/img_setup"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_gravity="top"
+        android:importantForAccessibility="no"
+        app:tint="?attr/colorPrimary"
+        tools:src="@drawable/icon_sms" />
+
+    <!-- In a narrow window the button moves in here, below the texts -->
     <LinearLayout
+        android:id="@+id/group_setup_texts"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginEnd="16dp"
+        android:layout_marginStart="20dp"
+        android:layout_marginEnd="12dp"
         android:layout_weight="1"
         android:orientation="vertical">
 
@@ -24,14 +38,6 @@
             tools:text="@string/setup_sms" />
 
         <TextView
-            android:id="@+id/tv_setup_importance"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textAppearance="?attr/textAppearanceLabelMedium"
-            android:textColor="?attr/colorPrimary"
-            tools:text="@string/setup_needed" />
-
-        <TextView
             android:id="@+id/tv_setup_reason"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -41,19 +47,20 @@
             tools:text="@string/setup_sms_why" />
     </LinearLayout>
 
-    <Button
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/btn_setup_allow"
         style="@style/Widget.App.Button.Small"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="@string/allow" />
 
-    <TextView
-        android:id="@+id/tv_setup_allowed"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="@string/setup_allowed"
-        android:textAppearance="?attr/textAppearanceLabelLarge"
-        android:textColor="@color/ok"
-        android:visibility="gone" />
+    <ImageView
+        android:id="@+id/img_setup_allowed"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:layout_marginEnd="4dp"
+        android:contentDescription="@string/setup_allowed"
+        android:src="@drawable/icon_done"
+        android:visibility="gone"
+        app:tint="@color/ok" />
 </LinearLayout>

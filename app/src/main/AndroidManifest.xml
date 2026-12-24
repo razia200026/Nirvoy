@@ -2,12 +2,20 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Optional device feature -->
+    <!-- An SOS goes out by SMS. On a device that cannot send any, the app would only seem to protect. -->
     <uses-feature
         android:name="android.hardware.telephony"
-        android:required="false" />
+        android:required="true"
+        tools:ignore="UnnecessaryRequiredFeature" />
+    <!-- Only for the video. Without these lines, Google Play would not offer the app to phones that lack one. -->
     <uses-feature
         android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.autofocus"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.microphone"
         android:required="false" />
 
     <!-- Permissions -->
@@ -18,6 +26,9 @@
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.SEND_SMS" />
+    <!-- Calls the contacts during an SOS. The second one tells whether a call is still going on. -->
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -72,11 +83,11 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- App launcher -->
         <activity
-            android:name=".SplashActivity"
+            android:name=".MainActivity"
             android:exported="true"
-            android:theme="@style/Theme.SafetyApp.Splash">
+            android:theme="@style/Theme.SafetyApp.Start"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
@@ -84,21 +95,21 @@
             </intent-filter>
         </activity>
 
-        <!-- Before login -->
+        <!-- Before the user has an account -->
         <activity
-            android:name=".LoginActivity"
+            android:name=".account.WelcomeActivity"
+            android:theme="@style/Theme.SafetyApp.Welcome" />
+        <activity
+            android:name=".account.LoginActivity"
             android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".SignupActivity"
+            android:name=".account.SignupActivity"
             android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".ResetPasswordActivity"
+            android:name=".account.ResetPasswordActivity"
             android:windowSoftInputMode="adjustResize" />
 
-        <!-- After login -->
-        <activity
-            android:name=".MainActivity"
-            android:windowSoftInputMode="adjustResize" />
+        <!-- On top of the tabs -->
         <activity
             android:name=".OnboardingActivity"
             android:windowSoftInputMode="adjustResize" />
@@ -117,7 +128,6 @@
             android:taskAffinity=""
             android:theme="@style/Theme.SafetyApp.Sos"
             android:turnScreenOn="true" />
-        <!-- Broadcast receiver -->
         <receiver
             android:name=".BootReceiver"
             android:enabled="true"
@@ -127,8 +137,10 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+        <receiver
+            android:name=".sos.Watchdog"
+            android:exported="false" />
 
-        <!-- Service -->
         <!-- Remembers the language chosen in the app on phones older than Android 13 -->
         <service
             android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"

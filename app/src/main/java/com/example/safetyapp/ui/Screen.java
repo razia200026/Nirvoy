@@ -7,15 +7,19 @@ import androidx.fragment.app.Fragment;
 
 import com.example.safetyapp.R;
 import com.example.safetyapp.ScreenActivity;
+import com.example.safetyapp.account.DeleteAccountFragment;
 
 /** The screens that open on top of the tabs. */
 public enum Screen {
     SETUP(R.string.setup_title, SetupFragment.class),
+    PHONE_GUIDE(R.string.title_guide, PhoneGuideFragment.class),
     MESSAGE(R.string.title_message, MessageFragment.class),
     SHARE_LOCATION(R.string.title_share_location, ShareLocationFragment.class),
     IM_SAFE(R.string.title_im_safe, ImSafeFragment.class),
     NUMBERS(R.string.title_numbers, NumbersFragment.class),
-    VOICE(R.string.voice_experimental, VoiceFragment.class);
+    COUNTRY(R.string.title_country, CountryFragment.class),
+    VOICE(R.string.voice_experimental, VoiceFragment.class),
+    DELETE_ACCOUNT(R.string.title_delete, DeleteAccountFragment.class);
 
     public final int title;
     public final Class<? extends Fragment> content;

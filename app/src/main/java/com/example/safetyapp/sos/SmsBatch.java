@@ -4,10 +4,10 @@ import android.content.Context;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
-import androidx.core.content.ContextCompat;
 
 import com.example.safetyapp.Contact;
 import com.example.safetyapp.R;
+import com.example.safetyapp.helper.AppLanguage;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -73,6 +73,6 @@ public final class SmsBatch implements SmsGateway.Listener {
     }
 
     private Context texts() {
-        return ContextCompat.getContextForLanguage(context);
+        return AppLanguage.context(context);
     }
 }

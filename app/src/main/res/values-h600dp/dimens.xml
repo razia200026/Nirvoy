@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="sos_button">248dp</dimen>
+    <dimen name="sos_countdown">256dp</dimen>
+    <dimen name="sos_gap">20dp</dimen>
+    <dimen name="logo">152dp</dimen>
+</resources>

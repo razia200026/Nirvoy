@@ -20,13 +20,12 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.safetyapp.Contact;
 import com.example.safetyapp.R;
+import com.example.safetyapp.account.Account;
 import com.example.safetyapp.helper.PhoneNumbers;
 import com.example.safetyapp.sos.SosStore;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputLayout;
-import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.database.DatabaseReference;
-import com.google.firebase.database.FirebaseDatabase;
 
 import java.util.Collections;
 import java.util.List;
@@ -64,14 +63,12 @@ public class ContactsFragment extends SmsFragment implements ContactsAdapter.Act
     }
 
     private void askHowToAdd() {
-        String[] ways = {getString(R.string.contact_from_phone), getString(R.string.contact_type_in)};
-        new MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.contact_add)
-                .setItems(ways, (dialog, which) -> {
+        ChoiceDialog.show(requireContext(), R.string.contact_add,
+                new int[]{R.drawable.icon_people, R.drawable.icon_dialpad},
+                new int[]{R.string.contact_from_phone, R.string.contact_type_in}, which -> {
                     if (which == 0) pick();
                     else showEditor(null);
-                })
-                .show();
+                });
     }
 
     /** Picking a single number needs no permission: the user hands over just that one. */
@@ -106,7 +103,7 @@ public class ContactsFragment extends SmsFragment implements ContactsAdapter.Act
         TextInputLayout phoneField = view.findViewById(R.id.field_contact_phone);
         if (existing != null) {
             nameField.getEditText().setText(existing.getName());
-            phoneField.getEditText().setText(existing.getPhone());
+            phoneField.getEditText().setText(PhoneNumbers.pretty(requireContext(), existing.getPhone()));
         }
         AlertDialog dialog = new MaterialAlertDialogBuilder(requireContext())
                 .setTitle(existing == null ? R.string.contact_add : R.string.contact_edit)
@@ -182,7 +179,6 @@ public class ContactsFragment extends SmsFragment implements ContactsAdapter.Act
     }
 
     private static DatabaseReference account() {
-        return FirebaseDatabase.getInstance().getReference("Users")
-                .child(FirebaseAuth.getInstance().getCurrentUser().getUid()).child("emergencyContacts");
+        return Account.data(Account.current().getUid()).child("emergencyContacts");
     }
 }

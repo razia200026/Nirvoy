@@ -11,13 +11,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Runs one SOS from trigger to stop: countdown, first alert, follow-ups and retries.
+ * Runs one SOS from trigger to stop: countdown, first alert, follow-ups, retries and calls.
  *
  * Has no Android classes, so all of it is covered by unit tests. Not thread-safe: the service
  * calls it from the main thread only.
  *
- * The first alert never waits for the internet. The live link and better positions follow as
- * separate messages, at most one in flight per contact.
+ * The first alert never waits for the internet. The live link, the address and better positions
+ * follow as separate messages, at most one in flight per contact.
  */
 public final class SosEngine {
 
@@ -38,19 +38,44 @@ public final class SosEngine {
         /** 0 to 100, or -1 if unknown. */
         int batteryPercent();
 
-        /** Answer with onLiveLinkReady or onLiveLinkFailed. */
-        void openLiveLink();
+        /**
+         * Answer with onLiveLinkReady or onLiveLinkFailed.
+         *
+         * @param known   the newest position, so that the page does not start empty. Null if there is none.
+         * @param address of that position, or null
+         */
+        void openLiveLink(SosLocation known, String address);
+
+        /** Whether the contacts should be called without the user asking for it. */
+        boolean wantsCalls();
+
+        /** Whether Android allows calls. */
+        boolean canCall();
+
+        /** Starts a call in the phone app. */
+        void placeCall(String phone);
+
+        /** Whether any call is going on, even if it is still ringing. */
+        boolean isInCall();
 
         void onChanged(SosState state);
     }
 
     /** Writes the messages, in the user's language. */
     public interface Texts {
-        /** The first message. Location and live link may be null, battery may be -1. */
-        String alert(SosProfile profile, SosLocation location, long now, int batteryPercent, String liveUrl);
+        /**
+         * The first message.
+         *
+         * @param to             null if it is not meant for one contact
+         * @param location       null if unknown
+         * @param batteryPercent -1 if unknown
+         * @param liveUrl        null if there is no live link yet
+         */
+        String alert(SosProfile profile, Contact to, SosLocation location, long now, int batteryPercent,
+                     String liveUrl);
 
-        /** A follow-up with the live link, a new position, or both. */
-        String update(SosProfile profile, SosLocation location, long now, String liveUrl);
+        /** A follow-up with at least one of location, address and live link. The others are null. */
+        String update(SosProfile profile, SosLocation location, String address, long now, String liveUrl);
     }
 
     /** What must survive if Android kills the app in the middle of an SOS. */
@@ -63,9 +88,11 @@ public final class SosEngine {
         /** Per contact, in the order of {@code profile.contacts}. */
         final boolean[] alerted;
         final boolean[] linked;
+        final int callsMade;
+        final boolean callsStopped;
 
         Saved(long id, SosTrigger trigger, boolean active, long deadline, SosProfile profile,
-              boolean[] alerted, boolean[] linked) {
+              boolean[] alerted, boolean[] linked, int callsMade, boolean callsStopped) {
             this.id = id;
             this.trigger = trigger;
             this.active = active;
@@ -73,6 +100,8 @@ public final class SosEngine {
             this.profile = profile;
             this.alerted = alerted;
             this.linked = linked;
+            this.callsMade = callsMade;
+            this.callsStopped = callsStopped;
         }
     }
 
@@ -82,6 +111,7 @@ public final class SosEngine {
         boolean delivered;
         boolean noPermission;
         boolean hasLiveLink;
+        boolean hasAddress;
         /** The last up-to-date position this person was sent. */
         SosLocation sentLocation;
         long sentLocationAt;
@@ -103,13 +133,16 @@ public final class SosEngine {
         final boolean isAlert;
         final SosLocation location;
         final boolean withLiveLink;
+        final boolean withAddress;
 
-        Outgoing(int token, Recipient to, boolean isAlert, SosLocation location, boolean withLiveLink) {
+        Outgoing(int token, Recipient to, boolean isAlert, SosLocation location, boolean withLiveLink,
+                 boolean withAddress) {
             this.token = token;
             this.to = to;
             this.isAlert = isAlert;
             this.location = location;
             this.withLiveLink = withLiveLink;
+            this.withAddress = withAddress;
         }
     }
 
@@ -120,6 +153,10 @@ public final class SosEngine {
     static final long SEND_TIMEOUT_MS = 90_000;
     /** How long a position waits for the live link, so that both fit in one message. */
     static final long LINK_GRACE_MS = 15_000;
+    /** How long a follow-up waits for the address of a new position, for the same reason. */
+    static final long ADDRESS_GRACE_MS = 5_000;
+    /** Further away from the place it was found for, an address would mislead. */
+    static final int ADDRESS_VALID_METERS = 200;
     /** Without internet, keep contacts posted by SMS when the user has moved. */
     static final long LOCATION_UPDATE_INTERVAL_MS = 5 * 60_000;
     static final int LOCATION_UPDATE_DISTANCE_METERS = 300;
@@ -130,7 +167,8 @@ public final class SosEngine {
     private final List<Recipient> recipients = new ArrayList<>();
     private final Map<Integer, Outgoing> outgoing = new HashMap<>();
     private final Runnable tick = this::onTick;
-    private final Runnable linkGraceOver = this::onLinkGraceOver;
+    private final Runnable graceOver = this::onGraceOver;
+    private final CallChain calls;
 
     private Phase phase = Phase.IDLE;
     private long id;
@@ -139,6 +177,9 @@ public final class SosEngine {
     private long deadline;
     private int secondsLeft;
     private SosLocation location;
+    private String address;
+    private SosLocation addressPlace;
+    private long addressDeadline;
     private LiveLink liveLink = LiveLink.OFF;
     private String liveUrl;
     private long activatedAt;
@@ -148,6 +189,7 @@ public final class SosEngine {
     public SosEngine(Host host, Texts texts) {
         this.host = host;
         this.texts = texts;
+        calls = new CallChain(host, this::publish);
     }
 
     public Phase phase() {
@@ -159,11 +201,11 @@ public final class SosEngine {
         if (phase != Phase.IDLE) return;
         begin(host.now(), source, userProfile);
         if (userProfile.countdownSeconds > 0) countDown(userProfile.countdownSeconds);
-        else activate();
+        else activate(0);
     }
 
     public void sendNow() {
-        if (phase == Phase.COUNTDOWN) activate();
+        if (phase == Phase.COUNTDOWN) activate(0);
     }
 
     /** Calls off an SOS that has not been sent yet. */
@@ -174,6 +216,25 @@ public final class SosEngine {
     /** Ends an SOS that has been sent. */
     public void stop() {
         if (phase == Phase.ACTIVE) end();
+    }
+
+    /** Everyone who has the alert or may just be getting it. They should hear when it is over. */
+    public List<Contact> reached() {
+        List<Contact> reached = new ArrayList<>();
+        for (Recipient r : recipients) if (r.alerted || r.inFlight != null) reached.add(r.contact);
+        return reached;
+    }
+
+    public void stopCalls() {
+        if (phase != Phase.ACTIVE) return;
+        calls.stop();
+        publish();
+    }
+
+    public void resumeCalls() {
+        if (phase != Phase.ACTIVE) return;
+        calls.resume();
+        publish();
     }
 
     /** Tries every unsent message again now, for example after the SMS permission was granted. */
@@ -190,7 +251,21 @@ public final class SosEngine {
     /** Accepted at any time, so a position known before the SOS can go into the first alert. */
     public void onLocation(SosLocation fix) {
         if (!fix.shouldReplace(location)) return;
+        boolean isFirst = location == null;
         location = fix;
+        if (phase == Phase.IDLE) return;
+        if (isFirst) expectAddress();
+        pumpAll();
+        publish();
+    }
+
+    /** @param words null if there is no address for this place */
+    public void onAddress(SosLocation place, String words) {
+        addressDeadline = 0;
+        if (words != null) {
+            address = words;
+            addressPlace = place;
+        }
         if (phase == Phase.IDLE) return;
         pumpAll();
         publish();
@@ -226,6 +301,7 @@ public final class SosEngine {
         r.failures = 0;
         if (message.isAlert) r.alerted = true;
         if (message.withLiveLink) r.hasLiveLink = true;
+        if (message.withAddress) r.hasAddress = true;
         if (message.location != null) {
             r.sentLocation = message.location;
             r.sentLocationAt = host.now();
@@ -268,7 +344,8 @@ public final class SosEngine {
             alerted[i] = recipients.get(i).alerted;
             linked[i] = recipients.get(i).hasLiveLink;
         }
-        return new Saved(id, trigger, phase == Phase.ACTIVE, deadline, profile, alerted, linked);
+        return new Saved(id, trigger, phase == Phase.ACTIVE, deadline, profile, alerted, linked,
+                calls.made(), calls.status() == SosState.CallStatus.STOPPED);
     }
 
     /** Carries on with an SOS that was interrupted because Android killed the app. */
@@ -278,23 +355,30 @@ public final class SosEngine {
         for (int i = 0; i < recipients.size(); i++) {
             recipients.get(i).alerted = saved.alerted[i];
             recipients.get(i).hasLiveLink = saved.linked[i];
+            recipients.get(i).hasAddress = saved.linked[i];
         }
         long left = (saved.deadline - host.now() + 999) / 1000;
         if (!saved.active && left > 0) {
             countDown((int) Math.min(left, profile.countdownSeconds));
         } else {
-            activate();
+            activate(saved.callsMade);
+            if (saved.callsStopped) stopCalls();
         }
     }
 
     public SosState state() {
         if (phase == Phase.IDLE) return SosState.IDLE;
         List<SosState.Person> people = new ArrayList<>();
-        for (Recipient r : recipients) {
-            people.add(new SosState.Person(r.contact.getName(), deliveryOf(r)));
+        for (int i = 0; i < recipients.size(); i++) {
+            Recipient r = recipients.get(i);
+            people.add(new SosState.Person(r.contact.getName(), r.contact.getPhone(), deliveryOf(r),
+                    calls.callsTo(i)));
         }
-        String shareText = texts.alert(profile, location, host.now(), host.batteryPercent(), liveUrl);
-        return new SosState(id, phase, trigger, secondsLeft, people, location, liveLink, shareText);
+        Contact called = calls.current();
+        String shareText = texts.alert(profile, null, location, host.now(), host.batteryPercent(), liveUrl);
+        return new SosState(id, phase, trigger, secondsLeft, people,
+                new SosState.Calls(calls.status(), called == null ? null : called.getName(), calls.secondsLeft()),
+                location, address(), liveLink, shareText);
     }
 
     private void begin(long id, SosTrigger trigger, SosProfile profile) {
@@ -305,6 +389,12 @@ public final class SosEngine {
         liveUrl = null;
         livePositionAt = 0;
         for (Contact contact : profile.contacts) recipients.add(new Recipient(contact));
+        if (location != null && address() == null) expectAddress();
+    }
+
+    private void expectAddress() {
+        addressDeadline = host.now() + ADDRESS_GRACE_MS;
+        host.schedule(graceOver, ADDRESS_GRACE_MS);
     }
 
     private void countDown(int seconds) {
@@ -318,28 +408,30 @@ public final class SosEngine {
     private void onTick() {
         secondsLeft--;
         if (secondsLeft <= 0) {
-            activate();
+            activate(0);
         } else {
             host.schedule(tick, 1000);
             publish();
         }
     }
 
-    private void activate() {
+    private void activate(int callsMade) {
         host.unschedule(tick);
         phase = Phase.ACTIVE;
         secondsLeft = 0;
         activatedAt = host.now();
         liveLink = LiveLink.CONNECTING;
         pumpAll(); // Before anything else, so nothing below can hold up the alert.
-        host.openLiveLink();
-        host.schedule(linkGraceOver, LINK_GRACE_MS);
+        host.openLiveLink(location, address());
+        host.schedule(graceOver, LINK_GRACE_MS);
+        calls.start(profile.contacts, callsMade);
         publish();
     }
 
     private void end() {
         host.unschedule(tick);
-        host.unschedule(linkGraceOver);
+        host.unschedule(graceOver);
+        calls.reset();
         for (Recipient r : recipients) clearTimer(r);
         recipients.clear();
         outgoing.clear();
@@ -347,7 +439,7 @@ public final class SosEngine {
         publish();
     }
 
-    private void onLinkGraceOver() {
+    private void onGraceOver() {
         pumpAll();
         publish();
     }
@@ -361,22 +453,34 @@ public final class SosEngine {
         if (phase != Phase.ACTIVE || r.inFlight != null || r.timer != null || r.noPermission) return;
         long now = host.now();
         boolean isFresh = location != null && location.isFresh(now);
-        boolean sendLink = liveUrl != null && !r.hasLiveLink;
         if (!r.alerted) {
-            String text = texts.alert(profile, location, now, host.batteryPercent(), liveUrl);
-            send(r, text, new Outgoing(++lastToken, r, true, isFresh ? location : null, sendLink));
+            String text = texts.alert(profile, r.contact, location, now, host.batteryPercent(), liveUrl);
+            send(r, text, new Outgoing(++lastToken, r, true, isFresh ? location : null, liveUrl != null, false));
             return;
         }
+        if (now < addressDeadline) return; // It should come any moment, and then all fits in one message.
+        String place = address();
+        boolean sendLink = liveUrl != null && !r.hasLiveLink;
         boolean sendLocation = isFresh && wantsLocation(r, now);
-        if (!sendLink && !sendLocation) return;
-        String text = texts.update(profile, sendLocation ? location : null, now, sendLink ? liveUrl : null);
-        send(r, text, new Outgoing(++lastToken, r, false, sendLocation ? location : null, sendLink));
+        boolean sendAddress = place != null && !r.hasAddress && !isLinkExpected(now);
+        if (!sendLink && !sendLocation && !sendAddress) return;
+        String text = texts.update(profile, sendLocation ? location : null, place, now, sendLink ? liveUrl : null);
+        send(r, text, new Outgoing(++lastToken, r, false, sendLocation ? location : null, sendLink, place != null));
+    }
+
+    private boolean isLinkExpected(long now) {
+        return liveLink == LiveLink.CONNECTING && now - activatedAt < LINK_GRACE_MS;
+    }
+
+    /** Null if unknown, or known only for another place. */
+    private String address() {
+        boolean isHere = location != null && addressPlace != null
+                && location.distanceTo(addressPlace) <= ADDRESS_VALID_METERS;
+        return isHere ? address : null;
     }
 
     private boolean wantsLocation(Recipient r, long now) {
-        if (r.sentLocation == null) {
-            return liveLink != LiveLink.CONNECTING || now - activatedAt >= LINK_GRACE_MS;
-        }
+        if (r.sentLocation == null) return !isLinkExpected(now);
         // From here on SMS is only the stand-in for a live page that is not being updated.
         return now - livePositionAt >= LOCATION_UPDATE_INTERVAL_MS
                 && now - r.sentLocationAt >= LOCATION_UPDATE_INTERVAL_MS

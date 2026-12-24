@@ -190,7 +190,7 @@ public final class SosStore {
                     json.getBoolean("active"), json.getLong("deadline"),
                     new SosProfile(json.getString("name"), json.getString("message"), contacts,
                             json.getInt("countdown")),
-                    alerted, linked);
+                    alerted, linked, json.optInt("callsMade"), json.optBoolean("callsStopped"));
         } catch (JSONException | IllegalArgumentException e) {
             Log.e(TAG, "The interrupted SOS is unreadable", e);
             return null;
@@ -214,7 +214,8 @@ public final class SosStore {
                     .put("name", sos.profile.userName).put("message", sos.profile.message)
                     .put("countdown", sos.profile.countdownSeconds)
                     .put("contacts", toJson(sos.profile.contacts))
-                    .put("alerted", alerted).put("linked", linked).toString();
+                    .put("alerted", alerted).put("linked", linked)
+                    .put("callsMade", sos.callsMade).put("callsStopped", sos.callsStopped).toString();
             boolean isDue = now - prefs.getLong(ACTIVE_SOS_SEEN, 0) >= SEEN_INTERVAL_MS;
             if (isDue || !json.equals(prefs.getString(ACTIVE_SOS, null))) {
                 prefs.edit().putString(ACTIVE_SOS, json).putLong(ACTIVE_SOS_SEEN, now).apply();

@@ -15,13 +15,12 @@ import androidx.core.widget.TextViewCompat;
 import androidx.fragment.app.Fragment;
 
 import com.example.safetyapp.R;
+import com.example.safetyapp.account.Account;
 import com.example.safetyapp.sos.SosMessage;
 import com.example.safetyapp.sos.SosProfile;
 import com.example.safetyapp.sos.SosStore;
 import com.google.android.material.radiobutton.MaterialRadioButton;
-import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
-import com.google.firebase.database.FirebaseDatabase;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -80,7 +79,7 @@ public class MessageFragment extends Fragment {
         button.setId(FIRST_ID + seconds);
         button.setText(seconds == 0 ? getString(R.string.message_countdown_none)
                 : getResources().getQuantityString(R.plurals.seconds, seconds, seconds));
-        TextViewCompat.setTextAppearance(button, com.google.android.material.R.style.TextAppearance_Material3_BodyLarge);
+        TextViewCompat.setTextAppearance(button, R.style.TextAppearance_App_BodyLarge);
         button.setMinHeight(getResources().getDimensionPixelSize(R.dimen.touch_target));
         button.setLayoutParams(new RadioGroup.LayoutParams(
                 RadioGroup.LayoutParams.MATCH_PARENT, RadioGroup.LayoutParams.WRAP_CONTENT));
@@ -110,10 +109,10 @@ public class MessageFragment extends Fragment {
         Context app = requireContext().getApplicationContext();
         Toast.makeText(app, getString(R.string.saved), Toast.LENGTH_SHORT).show();
 
-        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        FirebaseUser user = Account.current();
         if (user == null) return;
         String failure = getString(R.string.saved_on_phone_only);
-        FirebaseDatabase.getInstance().getReference("Users").child(user.getUid()).updateChildren(changes)
+        Account.data(user.getUid()).updateChildren(changes)
                 .addOnFailureListener(e -> Toast.makeText(app, failure, Toast.LENGTH_LONG).show());
     }
 

@@ -44,6 +44,8 @@ import androidx.lifecycle.MutableLiveData;
 
 import com.google.common.util.concurrent.ListenableFuture;
 
+import com.example.safetyapp.helper.AppLanguage;
+
 import java.io.File;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -246,7 +248,7 @@ public class VideoRecordingService extends LifecycleService {
         PendingIntent stop = PendingIntent.getService(this, 0,
                 new Intent(this, VideoRecordingService.class).setAction(ACTION_STOP),
                 PendingIntent.FLAG_IMMUTABLE);
-        Context texts = ContextCompat.getContextForLanguage(this);
+        Context texts = AppLanguage.context(this);
         return new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.icon_video)
                 .setContentTitle(texts.getString(R.string.video_recording_title))
@@ -255,7 +257,7 @@ public class VideoRecordingService extends LifecycleService {
                 .setUsesChronometer(true)
                 .setChronometerCountDown(true)
                 .setContentIntent(open)
-                .addAction(R.drawable.ic_stop_24, texts.getString(R.string.action_video_stop), stop)
+                .addAction(R.drawable.icon_stop, texts.getString(R.string.action_video_stop), stop)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setSilent(true)
                 .setOngoing(true)
@@ -263,7 +265,7 @@ public class VideoRecordingService extends LifecycleService {
     }
 
     private void showSavedNotification(Uri video) {
-        Context texts = ContextCompat.getContextForLanguage(this);
+        Context texts = AppLanguage.context(this);
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.icon_video)
                 .setContentTitle(texts.getString(R.string.video_saved_title))
@@ -282,7 +284,7 @@ public class VideoRecordingService extends LifecycleService {
     private void createNotificationChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationChannel channel = new NotificationChannel(CHANNEL_ID,
-                ContextCompat.getContextForLanguage(this).getString(R.string.video_channel),
+                AppLanguage.context(this).getString(R.string.video_channel),
                 NotificationManager.IMPORTANCE_LOW);
         channel.enableVibration(false);
         channel.setSound(null, null);

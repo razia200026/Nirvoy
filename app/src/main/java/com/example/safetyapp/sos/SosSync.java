@@ -6,14 +6,14 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 
 import com.example.safetyapp.Contact;
-import com.example.safetyapp.UserProfile;
+import com.example.safetyapp.account.Account;
+import com.example.safetyapp.account.UserProfile;
 import com.example.safetyapp.helper.PhoneNumbers;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.DatabaseException;
 import com.google.firebase.database.DatabaseReference;
-import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.ValueEventListener;
 
 import java.util.ArrayList;
@@ -39,7 +39,7 @@ public final class SosSync {
     public void start(FirebaseUser account) {
         stop();
         store.setUser(account.getUid());
-        DatabaseReference user = FirebaseDatabase.getInstance().getReference("Users").child(account.getUid());
+        DatabaseReference user = Account.data(account.getUid());
         listen(user.child("emergencyContacts"), data -> {
             store.setContacts(readContacts(data));
             SosService.refresh(context); // Its notification says whether an SOS can reach anyone.

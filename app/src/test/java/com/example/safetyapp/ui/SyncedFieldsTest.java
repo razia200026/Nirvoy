@@ -33,18 +33,18 @@ public class SyncedFieldsTest {
 
     @Test
     public void newerValuesAreShown() {
-        fields.onStored("name", "Munna");
-        fields.onStored("name", "Munna K.");
-        assertEquals("Munna K.", name.getText().toString());
+        fields.onStored("name", "Anika");
+        fields.onStored("name", "Anika K.");
+        assertEquals("Anika K.", name.getText().toString());
         assertTrue(fields.changes().isEmpty());
     }
 
     @Test
     public void onlyWhatTheUserChangedIsWritten() {
-        fields.onStored("name", "Munna");
+        fields.onStored("name", "Anika");
         fields.onStored("address", "Dhaka");
         address.setText("Khulna");
-        fields.onStored("name", "Munna K."); // Both were changed on another phone.
+        fields.onStored("name", "Anika K."); // Both were changed on another phone.
         fields.onStored("address", "Sylhet");
         assertEquals("Khulna", address.getText().toString());
         assertEquals(Collections.singletonMap("address", "Khulna"), fields.changes());
@@ -59,21 +59,21 @@ public class SyncedFieldsTest {
 
     @Test
     public void turningThePhoneKeepsTheChanges() {
-        fields.onStored("name", "Munna");
+        fields.onStored("name", "Anika");
         fields.onStored("address", "Dhaka");
         address.setText("");
         turnPhone();
-        fields.onStored("name", "Munna K.");
+        fields.onStored("name", "Anika K.");
         fields.onStored("address", "Dhaka");
-        assertEquals("Munna K.", name.getText().toString());
+        assertEquals("Anika K.", name.getText().toString());
         assertEquals(Collections.singletonMap("address", null), fields.changes());
     }
 
     @Test
     public void turningThePhoneTooEarlyErasesNothing() {
         turnPhone(); // The stored values have not arrived yet.
-        fields.onStored("name", "Munna");
-        assertEquals("Munna", name.getText().toString());
+        fields.onStored("name", "Anika");
+        assertEquals("Anika", name.getText().toString());
         assertTrue(fields.changes().isEmpty());
     }
 

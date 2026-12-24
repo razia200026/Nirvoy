@@ -4,17 +4,20 @@ import android.content.Context;
 import android.util.Base64;
 import android.util.Log;
 
-import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
+import com.example.safetyapp.helper.EmergencyNumbers;
+import com.google.android.gms.tasks.Task;
+import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.database.DataSnapshot;
-import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.ServerValue;
-import com.google.firebase.database.ValueEventListener;
 
 import java.security.SecureRandom;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /** One live-location page on the web: creates it, keeps its position current, and closes it. */
@@ -41,6 +44,10 @@ public final class LiveLocationSession {
     private final Listener listener;
     private final DatabaseReference ref;
     private SosLocation latest;
+    private String address;
+    private SosLocation addressPlace;
+    /** There is something the page does not show yet. */
+    private boolean changed;
     private boolean open;
     private boolean writing;
     /** A late answer from the server must not reach whatever is running by then. */
@@ -77,63 +84,92 @@ public final class LiveLocationSession {
         SosStore store = SosStore.get(context);
         if (!store.userName().isEmpty()) session.put("name", store.userName());
         if (!store.mobile().isEmpty()) session.put("phone", store.mobile());
+        EmergencyNumbers numbers = EmergencyNumbers.here(context);
+        session.put("country", numbers.country);
+        session.put("emergencyNumber", numbers.main);
         ref.setValue(session).addOnSuccessListener(done -> {
             if (closed) return;
             open = true;
             listener.onLiveOpened(urlOf(shareId));
-            if (latest != null) publish(latest);
+            write();
         }).addOnFailureListener(e -> {
             Log.e(TAG, "Could not create the live page", e);
             if (!closed) listener.onLiveFailed();
         });
     }
 
-    /** Only one write at a time: without internet, old positions would otherwise pile up. */
+    /** Also works before open(). Ignores an old position: the page would show it as a new one. */
     public void publish(SosLocation location) {
+        if (!location.isFresh(System.currentTimeMillis())) return;
         latest = location;
-        if (!open || closed || writing) return;
+        changed = true;
+        write();
+    }
+
+    /** @param words null if there is no address for this place */
+    public void setAddress(@Nullable SosLocation place, @Nullable String words) {
+        if (words == null) return;
+        address = words;
+        addressPlace = place;
+        changed = latest != null;
+        write();
+    }
+
+    /** Only one at a time: without internet, old positions would otherwise pile up. */
+    private void write() {
+        if (!changed || !open || closed || writing) return;
         writing = true;
+        changed = false;
         Map<String, Object> position = new HashMap<>();
-        position.put("latitude", location.latitude);
-        position.put("longitude", location.longitude);
-        position.put("accuracy", location.accuracyMeters);
-        position.put("timestamp", location.timeMs);
+        position.put("latitude", latest.latitude);
+        position.put("longitude", latest.longitude);
+        position.put("accuracy", latest.accuracyMeters);
+        position.put("timestamp", latest.timeMs);
         position.put("publishedAt", ServerValue.TIMESTAMP); // Right even if this phone's clock is not.
+        if (address != null && latest.distanceTo(addressPlace) <= SosEngine.ADDRESS_VALID_METERS) {
+            position.put("address", address);
+        }
         int battery = Battery.percent(context);
         if (battery >= 0) position.put("battery", battery);
         ref.child("currentLocation").setValue(position).addOnCompleteListener(task -> {
             writing = false;
             if (closed) return;
             if (task.isSuccessful()) listener.onLivePublished();
-            if (latest != location) publish(latest);
+            write();
         });
     }
 
-    public void close() {
+    /** @param isSafe the user has said so. Otherwise the page only says that it has ended. */
+    public void close(boolean isSafe) {
         closed = true;
         Map<String, Object> end = new HashMap<>();
         end.put("isActive", false);
         end.put("endTime", ServerValue.TIMESTAMP);
+        if (isSafe) end.put("isSafe", true);
         ref.updateChildren(end);
     }
 
     /** Links stop working after a day by themselves; this also removes the data from the server. */
     public static void deleteOld(String uid) {
-        FirebaseDatabase.getInstance().getReference(SESSIONS).orderByChild("userId").equalTo(uid)
-                .addListenerForSingleValueEvent(new ValueEventListener() {
-                    @Override
-                    public void onDataChange(@NonNull DataSnapshot sessions) {
-                        long limit = System.currentTimeMillis() - LIFETIME_MS;
-                        for (DataSnapshot session : sessions.getChildren()) {
-                            Object start = session.child("startTime").getValue();
-                            if (start instanceof Long && (Long) start < limit) session.getRef().removeValue();
-                        }
-                    }
+        long limit = System.currentTimeMillis() - LIFETIME_MS;
+        delete(uid, limit).addOnFailureListener(e -> Log.w(TAG, "Old sessions not deleted", e));
+    }
 
-                    @Override
-                    public void onCancelled(@NonNull DatabaseError error) {
-                        Log.w(TAG, "Old sessions not deleted: " + error.getMessage());
+    /** For a user who wants to be forgotten. */
+    public static Task<Void> deleteAll(String uid) {
+        return delete(uid, Long.MAX_VALUE);
+    }
+
+    private static Task<Void> delete(String uid, long startedBefore) {
+        return FirebaseDatabase.getInstance().getReference(SESSIONS).orderByChild("userId").equalTo(uid).get()
+                .onSuccessTask(sessions -> {
+                    List<Task<Void>> removals = new ArrayList<>();
+                    for (DataSnapshot session : sessions.getChildren()) {
+                        Object start = session.child("startTime").getValue();
+                        boolean isOld = start instanceof Long && (Long) start < startedBefore;
+                        if (isOld) removals.add(session.getRef().removeValue());
                     }
+                    return Tasks.whenAll(removals);
                 });
     }
 }

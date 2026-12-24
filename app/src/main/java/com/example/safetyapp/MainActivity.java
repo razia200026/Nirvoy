@@ -7,7 +7,9 @@ import android.view.View;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.Nullable;
+import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.graphics.Insets;
+import androidx.core.splashscreen.SplashScreen;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat.Type;
 import androidx.fragment.app.Fragment;
@@ -15,20 +17,23 @@ import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentTransaction;
 import androidx.lifecycle.Lifecycle;
 
+import com.example.safetyapp.sos.LiveLocationSession;
 import com.example.safetyapp.sos.LocationFeed;
 import com.example.safetyapp.sos.Readiness;
 import com.example.safetyapp.sos.SosService;
+import com.example.safetyapp.sos.Watchdog;
 import com.example.safetyapp.ui.ContactsFragment;
 import com.example.safetyapp.ui.HomeFragment;
 import com.example.safetyapp.ui.ProfileFragment;
 import com.example.safetyapp.ui.SettingsFragment;
+import com.example.safetyapp.ui.WindowSize;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
 /** The four tabs. */
 public class MainActivity extends BaseActivity {
 
-    private static final String ONBOARDING_SHOWN = "setup_shown";
+    static final String ONBOARDING_SHOWN = "setup_shown";
 
     private BottomNavigationView navigation;
     private MaterialToolbar toolbar;
@@ -42,17 +47,25 @@ public class MainActivity extends BaseActivity {
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
+        SplashScreen.installSplashScreen(this);
         super.onCreate(savedInstanceState);
+        if (mAuth.getCurrentUser() == null) {
+            openWelcome();
+            return;
+        }
         setContentView(R.layout.activity_main);
         toolbar = findViewById(R.id.toolbar);
         navigation = findViewById(R.id.bottom_navigation);
-        fitSystemBars();
+        fitWindow(findViewById(R.id.main_root));
         navigation.setOnItemSelectedListener(item -> {
             show(item.getItemId());
             return true;
         });
         getOnBackPressedDispatcher().addCallback(this, backToHome);
-        if (savedInstanceState == null) show(R.id.nav_home);
+        if (savedInstanceState == null) {
+            show(R.id.nav_home);
+            LiveLocationSession.deleteOld(mAuth.getCurrentUser().getUid());
+        }
     }
 
     @Override
@@ -64,16 +77,16 @@ public class MainActivity extends BaseActivity {
     @Override
     protected void onStart() {
         super.onStart();
-        if (mAuth.getCurrentUser() == null) return; // BaseActivity opens the login screen.
+        if (mAuth.getCurrentUser() == null) return; // BaseActivity opens the first screen.
+        Watchdog.look(this);
         SosService.refresh(this);
         LocationFeed.remember(this);
-
         VoiceDetectionService.startIfOn(this);
 
         // Offered once. After that, Home shows whatever is still missing.
-        SharedPreferences settings = getSharedPreferences(SosService.SETTINGS, MODE_PRIVATE);
-        if (Readiness.of(this) != Readiness.READY && !settings.getBoolean(ONBOARDING_SHOWN, false)) {
-            settings.edit().putBoolean(ONBOARDING_SHOWN, true).apply();
+        SharedPreferences notes = getSharedPreferences(SosService.THIS_PHONE, MODE_PRIVATE);
+        if (Readiness.of(this) != Readiness.READY && !notes.getBoolean(ONBOARDING_SHOWN, false)) {
+            notes.edit().putBoolean(ONBOARDING_SHOWN, true).apply();
             startActivity(new Intent(this, OnboardingActivity.class));
         }
     }
@@ -100,7 +113,9 @@ public class MainActivity extends BaseActivity {
     }
 
     private void describe(int id) {
-        backToHome.setEnabled(id != R.id.nav_home);
+        boolean isHome = id == R.id.nav_home;
+        backToHome.setEnabled(!isHome);
+        toolbar.setLogo(isHome ? AppCompatResources.getDrawable(this, R.drawable.logo_small) : null);
         toolbar.setTitle(id == R.id.nav_contacts ? R.string.title_contacts
                 : id == R.id.nav_profile ? R.string.tab_profile
                 : id == R.id.nav_settings ? R.string.tab_settings : R.string.app_name);
@@ -119,8 +134,11 @@ public class MainActivity extends BaseActivity {
     }
 
     /** The tabs make room for the navigation bar themselves. They step aside for the keyboard. */
-    private void fitSystemBars() {
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main_root), (root, insets) -> {
+    static void fitWindow(View root) {
+        // The tab below says the same as the title. In a low window that room is for the SOS button.
+        root.findViewById(R.id.toolbar).setVisibility(WindowSize.isLow(root.getContext()) ? View.GONE : View.VISIBLE);
+        View navigation = root.findViewById(R.id.bottom_navigation);
+        ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
             Insets bars = insets.getInsets(Type.systemBars() | Type.displayCutout());
             boolean keyboard = insets.isVisible(Type.ime());
             root.setPadding(bars.left, bars.top, bars.right, keyboard ? insets.getInsets(Type.ime()).bottom : 0);

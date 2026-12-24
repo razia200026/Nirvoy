@@ -15,9 +15,13 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.os.Looper;
+import android.telecom.TelecomManager;
 import android.telephony.SmsManager;
+import android.telephony.TelephonyManager;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.TextView;
 
@@ -40,13 +44,17 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.android.controller.ServiceController;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowChoreographer;
 import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowSmsManager;
 import org.robolectric.shadows.ShadowSubscriptionManager;
+import org.robolectric.shadows.ShadowTelecomManager;
 import org.robolectric.shadows.ShadowToneGenerator;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 
 /** Runs the real service and screen. A plain Application is used, so nothing talks to Firebase. */
 @RunWith(RobolectricTestRunner.class)
@@ -58,6 +66,7 @@ public class SosServiceTest {
     private Application app;
     private SosStore store;
     private ServiceController<SosService> service;
+    private final List<ActivityController<SosActivity>> screens = new ArrayList<>();
 
     @Before
     public void setUp() {
@@ -68,14 +77,17 @@ public class SosServiceTest {
         store = SosStore.get(app);
         store.clear();
         store.setUser("user-1");
-        store.setUserName("Munna");
+        store.setUserName("Anika");
         store.setMessage("Save me");
         store.setContacts(Collections.singletonList(new Contact("Ma", "+8801711111111")));
         smsManager().reset();
+        ShadowChoreographer.setPaused(true); // Animations must not make the clock run faster.
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
     }
 
     @After
     public void tearDown() {
+        for (ActivityController<SosActivity> screen : screens) screen.pause().stop().destroy();
         if (service != null) {
             deliver("cancel");
             deliver("stop");
@@ -161,7 +173,7 @@ public class SosServiceTest {
 
         ShadowSmsManager.TextMultipartParams sms = smsManager().getLastSentMultipartTextMessageParams();
         assertEquals("+8801711111111", sms.getDestinationAddress());
-        assertTrue(sms.getParts().get(0).startsWith("EMERGENCY from Munna: Save me"));
+        assertTrue(sms.getParts().get(0).startsWith("EMERGENCY from Anika: Save me"));
         assertEquals(Delivery.SENDING, state().people.get(0).delivery);
 
         answer(sms, Activity.RESULT_OK);
@@ -187,7 +199,7 @@ public class SosServiceTest {
         answer(first, SmsManager.RESULT_ERROR_GENERIC_FAILURE);
         assertEquals(Delivery.RETRYING, state().people.get(0).delivery);
 
-        shadowOf(app.getSystemService(android.telephony.TelephonyManager.class)).setNetworkOperator("47001");
+        shadowOf(app.getSystemService(TelephonyManager.class)).setNetworkOperator("47001");
         wait(10_500);
         assertNotNull(smsManager().getLastSentMultipartTextMessageParams());
     }
@@ -241,27 +253,159 @@ public class SosServiceTest {
     @Test
     public void screenFollowsTheSos() {
         trigger();
-        ActivityController<SosActivity> screen = Robolectric.buildActivity(SosActivity.class).setup();
-        SosActivity activity = screen.get();
+        SosActivity activity = openScreen();
         assertEquals("10", textOf(activity, R.id.tv_sos_countdown));
-        assertEquals("Alerting Ma", textOf(activity, R.id.tv_sos_subtitle));
-        assertEquals(View.GONE, activity.findViewById(R.id.group_active).getVisibility());
+        assertEquals("Ma will get an SMS with your location", textOf(activity, R.id.tv_countdown_people));
+        assertEquals(View.GONE, activity.findViewById(R.id.scroll_sos).getVisibility());
 
         activity.getOnBackPressedDispatcher().onBackPressed();
         assertFalse("leaving must not look like cancelling", activity.isFinishing());
 
         wait(10_500);
-        assertEquals(View.VISIBLE, activity.findViewById(R.id.group_active).getVisibility());
-        assertEquals("SOS active", textOf(activity, R.id.tv_sos_title));
+        assertEquals(View.VISIBLE, activity.findViewById(R.id.scroll_sos).getVisibility());
+        assertEquals(View.GONE, activity.findViewById(R.id.group_countdown).getVisibility());
+        assertEquals("Alerting Ma…", textOf(activity, R.id.tv_sos_title));
         assertEquals("Ma", textOf(activity, R.id.tv_person_name));
         assertEquals("Sending…", textOf(activity, R.id.tv_person_delivery));
 
         answer(smsManager().getLastSentMultipartTextMessageParams(), Activity.RESULT_OK);
         assertEquals("Sent", textOf(activity, R.id.tv_person_delivery));
+        assertEquals("SOS sent to Ma", textOf(activity, R.id.tv_sos_title));
 
         deliver("stop");
         assertTrue(activity.isFinishing());
-        screen.pause().stop().destroy();
+    }
+
+    @Test
+    public void theScreenOffersTheEmergencyNumberOfTheCountry() {
+        beIn("us");
+        trigger();
+        wait(10_500);
+        SosActivity activity = openScreen();
+        assertEquals("Call 911", textOf(activity, R.id.btn_sos_call));
+        assertEquals(View.GONE, activity.findViewById(R.id.btn_sos_ambulance).getVisibility());
+        activity.findViewById(R.id.btn_sos_call).performClick();
+        assertEquals("911", numberOf(nextActivity(Intent.ACTION_DIAL)));
+        assertNotNull("the app's own calls must not get in the way", nextService("stop_calls"));
+
+        beIn("jp");
+        activity = openScreen();
+        assertEquals("Police: 110", textOf(activity, R.id.btn_sos_call));
+        assertEquals("Ambulance: 119", textOf(activity, R.id.btn_sos_ambulance));
+    }
+
+    @Test
+    @Config(qualifiers = "w640dp-h360dp-land")
+    public void onItsSideThePhoneStillShowsTheWholeCountdown() {
+        trigger();
+        SosActivity activity = openScreen();
+        View root = activity.findViewById(R.id.sos_root);
+        for (int i = 0; i < 2; i++) { // The ring gets its size after the first time.
+            root.requestLayout();
+            root.measure(View.MeasureSpec.makeMeasureSpec(640, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY));
+            root.layout(0, 0, 640, 300);
+            wait(100);
+        }
+        View frame = activity.findViewById(R.id.frame_countdown);
+        View ring = activity.findViewById(R.id.progress_countdown);
+        assertTrue("the ring fits into its frame", ring.getHeight() > 60 && ring.getHeight() <= frame.getHeight());
+        View cancel = activity.findViewById(R.id.btn_sos_cancel);
+        View now = activity.findViewById(R.id.btn_sos_send_now);
+        assertEquals("next to each other", cancel.getTop(), now.getTop());
+        assertEquals(cancel.getWidth(), now.getWidth(), 1);
+        assertEquals(cancel.getHeight(), now.getHeight());
+    }
+
+    @Test
+    public void theScreenSaysWhereTheUserIs() {
+        store.setLastLocation(new SosLocation(23.81032, 90.41253, 18, System.currentTimeMillis()));
+        trigger();
+        wait(10_500);
+        SosActivity activity = openScreen();
+        assertEquals("without an address, its numbers can be read out", "23.81032, 90.41253",
+                textOf(activity, R.id.tv_sos_address));
+        assertTrue(textOf(activity, R.id.tv_sos_location).startsWith("Within 18 m, at "));
+    }
+
+    @Test
+    public void contactsAreCalledUntilTheUserHasHadEnough() {
+        shadowOf(app.getPackageManager()).setSystemFeature(PackageManager.FEATURE_TELEPHONY, true);
+        shadowOf(app).grantPermissions(PhoneCalls.PERMISSIONS);
+        shadowOf(app.getSystemService(TelephonyManager.class)).setNetworkOperator("47001"); // There is a network.
+        trigger();
+        wait(10_500);
+        SosActivity activity = openScreen();
+        assertEquals("Calling Ma in 15 seconds", textOf(activity, R.id.tv_sos_calls));
+        wait(15_000);
+        assertEquals("+8801711111111", telecom().getOnlyOutgoingCall().address.getSchemeSpecificPart());
+        assertEquals("Calling Ma…", textOf(activity, R.id.tv_sos_calls));
+        assertTrue(textOf(activity, R.id.tv_person_delivery).endsWith("called once"));
+
+        activity.findViewById(R.id.btn_sos_calls).performClick();
+        assertNotNull(nextService("stop_calls"));
+        deliver("stop_calls");
+        assertEquals("Your contacts are not being called", textOf(activity, R.id.tv_sos_calls));
+        wait(60_000);
+        assertEquals(1, telecom().getAllOutgoingCalls().size());
+        deliver("call");
+        wait(1_100);
+        assertEquals(2, telecom().getAllOutgoingCalls().size());
+    }
+
+    @Test
+    public void withoutPermissionNobodyIsCalled() {
+        shadowOf(app.getPackageManager()).setSystemFeature(PackageManager.FEATURE_TELEPHONY, true);
+        trigger();
+        wait(60_000);
+        assertTrue(telecom().getAllOutgoingCalls().isEmpty());
+        SosActivity activity = openScreen();
+        assertEquals(View.GONE, activity.findViewById(R.id.group_calls).getVisibility());
+        activity.findViewById(R.id.btn_person_call).performClick();
+        assertEquals("the phone app opens instead", "+8801711111111", numberOf(nextActivity(Intent.ACTION_DIAL)));
+    }
+
+    @Test
+    public void everyoneAlertedHearsThatItIsOver() {
+        trigger();
+        wait(10_500);
+        answer(smsManager().getLastSentMultipartTextMessageParams(), Activity.RESULT_OK);
+        smsManager().reset();
+        SosActivity activity = openScreen();
+        activity.findViewById(R.id.btn_sos_stop).performClick();
+        ((AlertDialog) ShadowDialog.getLatestDialog()).getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        wait(100);
+        assertNotNull(nextService("stop_safe"));
+
+        deliver("stop_safe");
+        assertEquals(Phase.IDLE, state().phase);
+        ShadowSmsManager.TextMultipartParams sms = smsManager().getLastSentMultipartTextMessageParams();
+        assertEquals("+8801711111111", sms.getDestinationAddress());
+        assertEquals("Anika is safe now. The SOS is over.", sms.getParts().get(0));
+    }
+
+    @Test
+    public void theSosCanEndWithoutAMessage() {
+        trigger();
+        wait(10_500);
+        answer(smsManager().getLastSentMultipartTextMessageParams(), Activity.RESULT_OK);
+        smsManager().reset();
+        deliver("stop");
+        assertEquals(Phase.IDLE, state().phase);
+        assertNull(smsManager().getLastSentMultipartTextMessageParams());
+    }
+
+    @Test
+    public void withoutContactsTheScreenSaysWhatToDo() {
+        beIn("bd");
+        store.setContacts(Collections.<Contact>emptyList());
+        trigger();
+        SosActivity activity = openScreen();
+        assertTrue(textOf(activity, R.id.tv_countdown_people).contains("Call 999"));
+        wait(10_500);
+        assertEquals("SOS is running", textOf(activity, R.id.tv_sos_title));
+        assertTrue(textOf(activity, R.id.tv_sos_subtitle).contains("Call 999"));
+        assertEquals(0, ((ViewGroup) activity.findViewById(R.id.list_sos_people)).getChildCount());
     }
 
     @Test
@@ -273,23 +417,24 @@ public class SosServiceTest {
 
         trigger();
         wait(10_500);
-        SosActivity activity = Robolectric.buildActivity(SosActivity.class).setup().get();
+        SosActivity activity = openScreen();
         activity.findViewById(R.id.btn_sos_stop).performClick();
         AlertDialog question = (AlertDialog) ShadowDialog.getLatestDialog();
         EditText pin = question.findViewById(R.id.et_pin);
 
         pin.setText("9999");
         question.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
-        shadowOf(Looper.getMainLooper()).idle();
+        wait(100);
         assertTrue(question.isShowing());
         assertEquals(Phase.ACTIVE, state().phase);
 
         pin.setText("2468");
         question.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
-        shadowOf(Looper.getMainLooper()).idle();
-        Intent stop = shadowOf(app).getNextStartedService();
-        while (stop != null && !"stop".equals(stop.getAction())) stop = shadowOf(app).getNextStartedService();
-        assertNotNull("the SOS is stopped", stop);
+        wait(100);
+        AlertDialog how = (AlertDialog) ShadowDialog.getLatestDialog();
+        how.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        wait(100);
+        assertNotNull("the SOS is stopped", nextService("stop"));
         SosPin.set(app, null);
     }
 
@@ -319,8 +464,11 @@ public class SosServiceTest {
         shadowOf(Looper.getMainLooper()).idle();
     }
 
+    /** In small steps, because Android puts off other work until the screen has been drawn. */
     private static void wait(int ms) {
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms));
+        for (int passed = 0; passed < ms; passed += 100) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100));
+        }
     }
 
     /** Plays the part of the modem, which reports the result of each SMS. */
@@ -329,6 +477,37 @@ public class SosServiceTest {
             app.sendOrderedBroadcast(shadowOf(report).getSavedIntent(), null, null, null, result, null, null);
         }
         shadowOf(Looper.getMainLooper()).idle();
+    }
+
+    private SosActivity openScreen() {
+        ActivityController<SosActivity> screen = Robolectric.buildActivity(SosActivity.class).setup();
+        screens.add(screen);
+        return screen.get();
+    }
+
+    private static String numberOf(Intent call) {
+        return call.getData().getSchemeSpecificPart();
+    }
+
+    private void beIn(String country) {
+        shadowOf(app.getSystemService(TelephonyManager.class)).setNetworkCountryIso(country);
+    }
+
+    private ShadowTelecomManager telecom() {
+        return shadowOf(app.getSystemService(TelecomManager.class));
+    }
+
+    /** The next one with this action, or null. */
+    private Intent nextService(String action) {
+        Intent next = shadowOf(app).getNextStartedService();
+        while (next != null && !action.equals(next.getAction())) next = shadowOf(app).getNextStartedService();
+        return next;
+    }
+
+    private Intent nextActivity(String action) {
+        Intent next = shadowOf(app).getNextStartedActivity();
+        while (next != null && !action.equals(next.getAction())) next = shadowOf(app).getNextStartedActivity();
+        return next;
     }
 
     private ShadowSmsManager smsManager() {

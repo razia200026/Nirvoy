@@ -11,6 +11,7 @@
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:paddingStart="@dimen/screen_padding"
+        android:paddingTop="4dp"
         android:paddingEnd="@dimen/screen_padding"
         android:paddingBottom="16dp">
 
@@ -29,12 +30,13 @@
 
                 <ImageView
                     android:id="@+id/img_status"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
+                    style="@style/Widget.App.Badge"
                     android:importantForAccessibility="no"
-                    tools:src="@drawable/icon_shield" />
+                    tools:src="@drawable/icon_ready" />
 
+                <!-- In a narrow window the button moves in here, below the texts -->
                 <LinearLayout
+                    android:id="@+id/group_status_texts"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="16dp"
@@ -55,12 +57,21 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:textAppearance="?attr/textAppearanceBodyMedium"
-                        tools:text="@string/home_gesture_both" />
+                        tools:text="Ma, Rahim and Sharmin will be alerted" />
                 </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/list_avatars"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:importantForAccessibility="noHideDescendants"
+                    android:orientation="horizontal"
+                    android:visibility="gone" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_status_fix"
-                    style="@style/Widget.Material3.Button"
+                    style="@style/Widget.Material3Expressive.Button"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="12dp"
@@ -76,22 +87,23 @@
             android:layout_weight="1"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingTop="20dp"
-            android:paddingBottom="20dp">
+            android:paddingTop="@dimen/sos_gap"
+            android:paddingBottom="@dimen/sos_gap">
 
             <com.example.safetyapp.ui.SosButton
                 android:id="@+id/btn_sos"
-                android:layout_width="216dp"
-                android:layout_height="216dp" />
+                android:layout_width="@dimen/sos_button"
+                android:layout_height="@dimen/sos_button" />
 
             <TextView
                 android:id="@+id/tv_sos_hint"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
+                android:layout_marginTop="12dp"
+                android:breakStrategy="balanced"
                 android:gravity="center"
                 android:text="@string/sos_hint"
-                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textAppearance="?attr/textAppearanceBodyLarge"
                 android:textColor="?attr/colorOnSurfaceVariant" />
         </LinearLayout>
 
@@ -106,7 +118,6 @@
                 layout="@layout/item_action"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_marginEnd="8dp"
                 android:layout_weight="1" />
 
             <include
@@ -114,32 +125,74 @@
                 layout="@layout/item_action"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_marginEnd="0dp"
+                android:layout_marginStart="8dp"
+                android:layout_marginEnd="8dp"
                 android:layout_weight="1" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:baselineAligned="false"
-            android:orientation="horizontal">
 
             <include
                 android:id="@+id/action_video"
                 layout="@layout/item_action"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_marginEnd="8dp"
-                android:layout_weight="1" />
-
-            <include
-                android:id="@+id/action_numbers"
-                layout="@layout/item_action"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_marginEnd="0dp"
                 android:layout_weight="1" />
         </LinearLayout>
+
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/card_emergency"
+            style="@style/Widget.App.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:clickable="true"
+            android:focusable="true">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="16dp"
+                android:paddingTop="12dp"
+                android:paddingEnd="8dp"
+                android:paddingBottom="12dp">
+
+                <ImageView
+                    style="@style/Widget.App.Badge"
+                    android:backgroundTint="?attr/colorErrorContainer"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/icon_call"
+                    app:tint="?attr/colorOnErrorContainer" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tv_emergency_call"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="?attr/textAppearanceTitleMedium"
+                        tools:text="Call 999" />
+
+                    <TextView
+                        android:id="@+id/tv_emergency_country"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        tools:text="Bangladesh" />
+                </LinearLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_numbers"
+                    style="@style/Widget.App.Button.Text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/home_numbers" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

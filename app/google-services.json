@@ -50,6 +50,51 @@
           ]
         }
       }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:676749060052:android:fbbdf8124143cc6643d841",
+        "android_client_info": {
+          "package_name": "com.nirvoy.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "676749060052-027hpq01f4293ube2pmhiqfjhhdnb6at.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.nirvoy.app",
+            "certificate_hash": "f2256d6228f62b9b6ceff0f917ea22374724dfb0"
+          }
+        },
+        {
+          "client_id": "676749060052-57dtoafgqhn828lkrm0g1p936goo6uuf.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.nirvoy.app",
+            "certificate_hash": "78bc500f110efa80ce9a4b086e7730ae69b8e55b"
+          }
+        },
+        {
+          "client_id": "676749060052-d5clqsohd2mf52utnf651fpfaugps4ha.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDJ0PNOFfJNzfDOu4YeUnuKTX4LIwJppYA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "676749060052-d5clqsohd2mf52utnf651fpfaugps4ha.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
     }
   ],
   "configuration_version": "1"

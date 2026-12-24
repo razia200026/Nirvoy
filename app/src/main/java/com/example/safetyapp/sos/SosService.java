@@ -28,13 +28,18 @@ import androidx.core.content.ContextCompat;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
+import com.example.safetyapp.Contact;
 import com.example.safetyapp.MainActivity;
 import com.example.safetyapp.R;
 import com.example.safetyapp.VideoRecordingService;
+import com.example.safetyapp.helper.AppLanguage;
+import com.example.safetyapp.helper.EmergencyNumbers;
 import com.example.safetyapp.sos.SosState.Phase;
 import com.example.safetyapp.ui.Screen;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
+
+import java.util.List;
 
 /**
  * The one place an SOS happens. Between emergencies it watches for shakes and power-button
@@ -44,9 +49,13 @@ import com.google.firebase.auth.FirebaseUser;
 public class SosService extends Service
         implements SosEngine.Host, SmsGateway.Listener, LiveLocationSession.Listener {
 
+    /** What the user has chosen. The only file in Android's backup, see res/xml. */
     public static final String SETTINGS = "AppSettingsPrefs";
+    /** Notes that would be wrong on the user's next phone. */
+    public static final String THIS_PHONE = "this_phone";
     public static final String SETTING_SHAKES = "shake_count_threshold";
     public static final String SETTING_PRESSES = "power_press_count";
+    public static final String SETTING_CALLS = "call_contacts";
     public static final int DEFAULT_COUNT = 3;
 
     private static final String TAG = "SosService";
@@ -55,6 +64,9 @@ public class SosService extends Service
     private static final String ACTION_CANCEL = "cancel";
     private static final String ACTION_SEND_NOW = "send_now";
     private static final String ACTION_STOP = "stop";
+    private static final String ACTION_STOP_SAFE = "stop_safe";
+    private static final String ACTION_STOP_CALLS = "stop_calls";
+    private static final String ACTION_CALL = "call";
     private static final String EXTRA_TRIGGER = "trigger";
 
     private static final long FAST_LOCATION_MS = 5_000;
@@ -72,10 +84,16 @@ public class SosService extends Service
     private SmsGateway sms;
     private TriggerSensors sensors;
     private LocationFeed locationFeed;
+    private AddressFinder addressFinder;
     private LiveLocationSession livePage;
+    private boolean isSafe;
     private PowerManager.WakeLock wakeLock;
     private SosState shown = SosState.IDLE;
     private String shownText;
+
+    static boolean isRunning() {
+        return running;
+    }
 
     public static LiveData<SosState> state() {
         return STATE;
@@ -94,8 +112,19 @@ public class SosService extends Service
         send(context, new Intent(ACTION_SEND_NOW));
     }
 
-    public static void stop(Context context) {
-        send(context, new Intent(ACTION_STOP));
+    /** @param isSafe whether everyone who was alerted gets a message that the user is safe */
+    public static void stop(Context context, boolean isSafe) {
+        send(context, new Intent(isSafe ? ACTION_STOP_SAFE : ACTION_STOP));
+    }
+
+    /** No more calls to the contacts, for example because the user is about to call the police. */
+    public static void stopCalls(Context context) {
+        send(context, new Intent(ACTION_STOP_CALLS));
+    }
+
+    /** Calls the contacts one after another, starting now. */
+    public static void callContacts(Context context) {
+        send(context, new Intent(ACTION_CALL));
     }
 
     /**
@@ -128,6 +157,7 @@ public class SosService extends Service
         sms = new SmsGateway(this, this);
         sensors = new TriggerSensors(this, this::startSos);
         locationFeed = new LocationFeed(this, this::onFix);
+        addressFinder = new AddressFinder(this, this::onAddress);
         wakeLock = getSystemService(PowerManager.class)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SafetyApp::Sos");
         wakeLock.setReferenceCounted(false);
@@ -157,6 +187,15 @@ public class SosService extends Service
             case ACTION_STOP:
                 engine.stop();
                 break;
+            case ACTION_STOP_SAFE:
+                stopAndSaySafe();
+                break;
+            case ACTION_STOP_CALLS:
+                engine.stopCalls();
+                break;
+            case ACTION_CALL:
+                engine.resumeCalls();
+                break;
             default:
                 if (engine.phase() != Phase.IDLE) startLocating();
                 if (engine.state().needsSmsPermission() && SmsGateway.isAllowed(this)) engine.retryNow();
@@ -184,13 +223,23 @@ public class SosService extends Service
 
     private void startSos(SosTrigger trigger) {
         if (engine.phase() != Phase.IDLE) {
-            // Not for a shake: that could cover the dialer in the middle of a call to 999.
+            // Not for a shake: that could cover the phone app in the middle of a call to the police.
             if (trigger == SosTrigger.BUTTON) openScreen();
             return;
         }
         Log.i(TAG, "SOS triggered: " + trigger);
         useLastLocation();
         engine.trigger(trigger, store.profile());
+    }
+
+    private void stopAndSaySafe() {
+        if (engine.phase() != Phase.ACTIVE) return;
+        List<Contact> reached = engine.reached();
+        isSafe = true;
+        engine.stop();
+        isSafe = false;
+        // Goes on by itself, even if this service ends now.
+        if (!reached.isEmpty()) SmsBatch.send(this, reached, new SosMessage(this).safe(store.profile()), null);
     }
 
     /** Follows the settings, and shuts the service down when there is nothing left to do. */
@@ -200,6 +249,8 @@ public class SosService extends Service
         sensors.apply(signedIn ? settings.getInt(SETTING_SHAKES, DEFAULT_COUNT) : 0,
                 signedIn ? settings.getInt(SETTING_PRESSES, DEFAULT_COUNT) : 0);
         updateWakeLock();
+        if (wantsGuard(this)) Watchdog.start(this);
+        else Watchdog.stop(this);
         if (engine.phase() == Phase.IDLE && !wantsGuard(this)) {
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
             stopSelf();
@@ -246,7 +297,27 @@ public class SosService extends Service
     }
 
     @Override
-    public void openLiveLink() {
+    public boolean wantsCalls() {
+        return getSharedPreferences(SETTINGS, MODE_PRIVATE).getBoolean(SETTING_CALLS, true);
+    }
+
+    @Override
+    public boolean canCall() {
+        return PhoneCalls.isPossible(this) && PhoneCalls.isAllowed(this);
+    }
+
+    @Override
+    public void placeCall(String phone) {
+        PhoneCalls.start(this, phone);
+    }
+
+    @Override
+    public boolean isInCall() {
+        return PhoneCalls.isActive(this);
+    }
+
+    @Override
+    public void openLiveLink(@Nullable SosLocation known, @Nullable String address) {
         try {
             FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
             if (user == null) throw new IllegalStateException("Not signed in");
@@ -256,6 +327,8 @@ public class SosService extends Service
                 store.setActiveShareId(shareId);
             }
             livePage = new LiveLocationSession(this, shareId, user.getUid(), true, this);
+            if (known != null) livePage.publish(known);
+            livePage.setAddress(known, address);
             livePage.open();
         } catch (RuntimeException e) { // The live page is an extra. It must never stop an SOS.
             Log.e(TAG, "No live page for this SOS", e);
@@ -293,7 +366,7 @@ public class SosService extends Service
     private void onSosEnded() {
         handler.removeCallbacks(slowDownLocation);
         locationFeed.stop();
-        if (livePage != null) livePage.close();
+        if (livePage != null) livePage.close(isSafe);
         livePage = null;
         VideoRecordingService.stop(this);
         if (wantsGuard(this)) showInForeground();
@@ -336,11 +409,19 @@ public class SosService extends Service
         store.setLastLocation(fix);
         engine.onLocation(fix);
         if (livePage != null) livePage.publish(fix);
+        if (engine.phase() != Phase.IDLE) addressFinder.find(fix);
+    }
+
+    private void onAddress(SosLocation place, @Nullable String address) {
+        engine.onAddress(place, address);
+        if (livePage != null) livePage.setAddress(place, address);
     }
 
     private void useLastLocation() {
         SosLocation last = store.lastLocation();
-        if (last != null) engine.onLocation(last);
+        if (last == null) return;
+        engine.onLocation(last);
+        addressFinder.find(last);
     }
 
     // --- Phone ---
@@ -434,7 +515,8 @@ public class SosService extends Service
             text = text(R.string.guard_power, presses);
         }
         return new NotificationCompat.Builder(this, Notifications.CHANNEL_GUARD)
-                .setSmallIcon(R.drawable.ic_sos)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setColor(ContextCompat.getColor(this, R.color.primary_brand))
                 .setContentTitle(text(R.string.guard_title))
                 .setContentText(text)
                 .setContentIntent(PendingIntent.getActivity(this, 0, screen,
@@ -449,7 +531,8 @@ public class SosService extends Service
                 new Intent(this, SosActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_IMMUTABLE);
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, Notifications.CHANNEL_SOS)
-                .setSmallIcon(R.drawable.ic_sos)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setColor(ContextCompat.getColor(this, R.color.sos))
                 .setContentIntent(screen)
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
                 .setPriority(NotificationCompat.PRIORITY_MAX)
@@ -465,8 +548,8 @@ public class SosService extends Service
                     .setUsesChronometer(true)
                     .setChronometerCountDown(true)
                     .setFullScreenIntent(screen, true)
-                    .addAction(R.drawable.ic_cancel, text(R.string.cancel), action(ACTION_CANCEL))
-                    .addAction(R.drawable.ic_send, text(R.string.sos_send_now), action(ACTION_SEND_NOW))
+                    .addAction(R.drawable.icon_close, text(R.string.cancel), action(ACTION_CANCEL))
+                    .addAction(R.drawable.icon_send, text(R.string.sos_send_now), action(ACTION_SEND_NOW))
                     .build();
         }
         shownText = activeText(state);
@@ -476,14 +559,14 @@ public class SosService extends Service
     }
 
     private String activeText(SosState state) {
-        if (state.people.isEmpty()) return text(R.string.sos_no_contacts);
+        if (state.people.isEmpty()) return text(R.string.sos_no_contacts, EmergencyNumbers.here(this).main);
         if (state.needsSmsPermission()) return text(R.string.sos_needs_sms_permission);
         return text(R.string.sos_alerted_count, state.alertedCount(), state.people.size());
     }
 
     /** Before Android 13, only screens follow the language chosen in the app by themselves. */
     private String text(int id, Object... values) {
-        return ContextCompat.getContextForLanguage(this).getString(id, values);
+        return AppLanguage.context(this).getString(id, values);
     }
 
     private PendingIntent action(String action) {

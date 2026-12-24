@@ -13,20 +13,38 @@
         android:paddingEnd="@dimen/screen_padding"
         android:paddingBottom="24dp">
 
-        <com.google.android.material.imageview.ShapeableImageView
-            android:id="@+id/img_photo"
-            android:layout_width="104dp"
-            android:layout_height="104dp"
+        <FrameLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:layout_gravity="center_horizontal"
-            android:layout_marginTop="8dp"
-            android:background="?attr/colorPrimaryContainer"
-            android:contentDescription="@string/profile_photo"
-            android:foreground="?attr/selectableItemBackgroundBorderless"
-            android:scaleType="centerCrop"
-            android:src="@drawable/icon_person"
-            app:contentPadding="24dp"
-            app:shapeAppearanceOverlay="@style/ShapeAppearance.App.Circle"
-            app:tint="?attr/colorOnPrimaryContainer" />
+            android:layout_marginTop="8dp">
+
+            <com.google.android.material.imageview.ShapeableImageView
+                android:id="@+id/img_photo"
+                android:layout_width="112dp"
+                android:layout_height="112dp"
+                android:background="@drawable/circle"
+                android:backgroundTint="?attr/colorPrimaryContainer"
+                android:contentDescription="@string/profile_photo"
+                android:foreground="?attr/selectableItemBackgroundBorderless"
+                android:scaleType="centerCrop"
+                android:src="@drawable/icon_person"
+                app:contentPadding="@dimen/photo_padding"
+                app:shapeAppearanceOverlay="@style/ShapeAppearance.App.Circle"
+                app:tint="?attr/colorOnPrimaryContainer" />
+
+            <ImageView
+                style="@style/Widget.App.Badge"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:importantForAccessibility="no"
+                android:layout_gravity="bottom|end"
+                android:backgroundTint="?attr/colorPrimary"
+                android:padding="9dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/icon_camera"
+                app:tint="?attr/colorOnPrimary" />
+        </FrameLayout>
 
         <TextView
             android:id="@+id/tv_profile_email"
@@ -36,7 +54,7 @@
             android:gravity="center"
             android:textAppearance="?attr/textAppearanceBodyMedium"
             android:textColor="?attr/colorOnSurfaceVariant"
-            tools:text="munna@example.com" />
+            tools:text="name@example.com" />
 
         <TextView
             style="@style/Widget.App.Section"
@@ -95,6 +113,8 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
             android:text="@string/profile_medical_why"
             android:textAppearance="?attr/textAppearanceBodyMedium"
             android:textColor="?attr/colorOnSurfaceVariant" />
@@ -159,7 +179,7 @@
                 android:inputType="textCapSentences|textMultiLine" />
         </com.google.android.material.textfield.TextInputLayout>
 
-        <Button
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_save_profile"
             style="@style/Widget.App.Button"
             android:layout_width="match_parent"

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Between the rows of a card. It starts where the text starts. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:insetLeft="64dp" android:insetRight="20dp">
+    <shape>
+        <size android:height="1dp" />
+        <solid android:color="?attr/colorOutlineVariant" />
+    </shape>
+</inset>

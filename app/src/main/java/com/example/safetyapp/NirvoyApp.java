@@ -22,9 +22,6 @@ public class NirvoyApp extends Application {
         // Keeps changes made without internet, such as a new contact, until they reach the server.
         FirebaseDatabase.getInstance().setPersistenceEnabled(true);
         Notifications.createChannels(this);
-        // The voice recording and voice print of a feature that was removed.
-        deleteFile("enrolled_voice.wav");
-        deleteFile("user_embedding.dat");
         FirebaseAuth.getInstance().addAuthStateListener(auth -> {
             if (auth.getCurrentUser() == null) forgetUser(this);
         });
@@ -33,6 +30,8 @@ public class NirvoyApp extends Application {
     /** Nothing may keep running for an account that is no longer signed in. */
     static void forgetUser(Context context) {
         SosStore.get(context).clear();
+        context.getSharedPreferences(SosService.THIS_PHONE, MODE_PRIVATE)
+                .edit().remove(MainActivity.ONBOARDING_SHOWN).apply();
         SosService.refresh(context);
         LocationTrackingService.stop(context);
         VoiceDetectionService.turnOff(context);

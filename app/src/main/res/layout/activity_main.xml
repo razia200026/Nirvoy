@@ -11,7 +11,9 @@
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
+        android:layout_height="64dp"
+        app:contentInsetStart="24dp"
+        app:titleMarginStart="12dp"
         tools:title="@string/app_name" />
 
     <FrameLayout

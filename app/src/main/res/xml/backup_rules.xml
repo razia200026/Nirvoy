@@ -1,15 +1,8 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample backup rules file; uncomment and customize as necessary.
-   See https://developer.android.com/guide/topics/data/autobackup
-   for details.
-   Note: This file is ignored for devices older that API 31
-   See https://developer.android.com/about/versions/12/backup-restore
--->
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Up to Android 11. Only the settings are kept: contacts come back with the account, everything else
+     is true for one phone only, such as the login, the last position or a running SOS. -->
 <full-backup-content>
-    <!-- Contacts' numbers, last position and a running SOS: these belong to this phone only -->
-    <exclude domain="sharedpref" path="sos_store.xml"/>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <include
+        domain="sharedpref"
+        path="AppSettingsPrefs.xml" />
 </full-backup-content>

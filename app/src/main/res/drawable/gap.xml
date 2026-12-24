@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Empty space between the views of a list, as its divider -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <size
+        android:width="12dp"
+        android:height="12dp" />
+</shape>

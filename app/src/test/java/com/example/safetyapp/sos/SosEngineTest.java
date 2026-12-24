@@ -3,9 +3,11 @@ package com.example.safetyapp.sos;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import com.example.safetyapp.Contact;
+import com.example.safetyapp.sos.SosState.CallStatus;
 import com.example.safetyapp.sos.SosState.Delivery;
 import com.example.safetyapp.sos.SosState.LiveLink;
 import com.example.safetyapp.sos.SosState.Phase;
@@ -24,13 +26,13 @@ public class SosEngineTest {
 
     private static final SosEngine.Texts TEXTS = new SosEngine.Texts() {
         @Override
-        public String alert(SosProfile profile, SosLocation at, long now, int battery, String link) {
+        public String alert(SosProfile profile, Contact to, SosLocation at, long now, int battery, String link) {
             return "ALERT " + profile.message + position(at) + " battery=" + battery + " link=" + link;
         }
 
         @Override
-        public String update(SosProfile profile, SosLocation at, long now, String link) {
-            return "UPDATE" + position(at) + " link=" + link;
+        public String update(SosProfile profile, SosLocation at, String address, long now, String link) {
+            return "UPDATE" + position(at) + " near=" + address + " link=" + link;
         }
 
         private String position(SosLocation at) {
@@ -68,6 +70,27 @@ public class SosEngineTest {
         assertEquals(Phase.IDLE, engine.phase());
         assertEquals(0, phone.sms.size());
         assertEquals(0, phone.liveLinkRequests);
+    }
+
+    @Test
+    public void livePageStartsWithWhatWasFoundDuringTheCountdown() {
+        engine.trigger(SosTrigger.SHAKE, profile(10));
+        SosLocation here = at(23.5, 90.5, 15);
+        engine.onLocation(here);
+        engine.onAddress(here, "Road 9, Dhaka");
+        phone.advance(10 * SECOND);
+        assertEquals(1, phone.liveLinkRequests);
+        assertSame(here, phone.pagePosition);
+        assertEquals("Road 9, Dhaka", phone.pageAddress);
+    }
+
+    @Test
+    public void livePageAlsoOpensWithoutAPosition() {
+        engine.trigger(SosTrigger.SHAKE, profile(10));
+        phone.advance(10 * SECOND);
+        assertEquals(1, phone.liveLinkRequests);
+        assertNull(phone.pagePosition);
+        assertNull(phone.pageAddress);
     }
 
     @Test
@@ -142,8 +165,7 @@ public class SosEngineTest {
 
     @Test
     public void liveLinkFollowsTheAlertOncePerContact() {
-        engine.onLocation(at(23.5, 90.5, 15));
-        engine.trigger(SosTrigger.BUTTON, profile(0));
+        triggerAt(at(23.5, 90.5, 15));
         phone.confirmAll();
         engine.onLiveLinkReady(LINK);
         phone.confirmAll();
@@ -155,16 +177,18 @@ public class SosEngineTest {
     }
 
     @Test
-    public void latePositionAndLiveLinkShareOneMessage() {
+    public void latePositionAddressAndLiveLinkShareOneMessage() {
         engine.trigger(SosTrigger.BUTTON, profile(0));
         phone.confirmAll();
         phone.advance(2 * SECOND);
         engine.onLocation(at(23.5, 90.5, 15));
-        assertEquals("waits briefly for the link", 2, phone.sms.size());
         engine.onLiveLinkReady(LINK);
+        assertEquals("waits briefly for the address", 2, phone.sms.size());
+        engine.onAddress(at(23.5, 90.5, 15), "Road 9, Dhaka");
         String followUp = phone.sms.get(2).text;
         assertTrue(followUp.contains(LINK));
         assertTrue(followUp.contains("at 23.5,90.5"));
+        assertTrue(followUp.contains("near=Road 9, Dhaka"));
         phone.confirmAll();
         assertEquals(4, phone.sms.size());
     }
@@ -200,8 +224,7 @@ public class SosEngineTest {
 
     @Test
     public void noPositionSmsWhileTheLivePageIsBeingUpdated() {
-        engine.onLocation(at(23.50, 90.50, 15));
-        engine.trigger(SosTrigger.BUTTON, profile(0));
+        triggerAt(at(23.50, 90.50, 15));
         phone.confirmAll();
         engine.onLiveLinkReady(LINK);
         phone.confirmAll();
@@ -227,6 +250,158 @@ public class SosEngineTest {
             phone.confirmAll();
         }
         assertEquals(1 + SosEngine.MAX_LOCATION_UPDATES, phone.count("+8801", " at "));
+    }
+
+    // --- address ---
+
+    @Test
+    public void linkIsNotHeldUpWhenTheAddressTakesTooLong() {
+        engine.onLocation(at(23.5, 90.5, 15));
+        engine.trigger(SosTrigger.BUTTON, profile(0));
+        phone.confirmAll();
+        engine.onLiveLinkReady(LINK);
+        phone.advance(4 * SECOND);
+        assertEquals(0, phone.count("+8801", LINK));
+        phone.advance(SECOND);
+        assertEquals(1, phone.count("+8801", LINK));
+    }
+
+    @Test
+    public void linkGoesOutAtOnceWhenThereIsNoAddress() {
+        engine.onLocation(at(23.5, 90.5, 15));
+        engine.trigger(SosTrigger.BUTTON, profile(0));
+        phone.confirmAll();
+        engine.onLiveLinkReady(LINK);
+        engine.onAddress(at(23.5, 90.5, 15), null);
+        assertEquals(1, phone.count("+8801", LINK));
+    }
+
+    @Test
+    public void addressIsSentOnceEvenWithoutTheLink() {
+        triggerAt(at(23.5, 90.5, 15));
+        phone.confirmAll();
+        phone.advance(14 * SECOND);
+        assertEquals("the link may still come", 0, phone.count("+8801", "near="));
+        phone.advance(SECOND);
+        phone.confirmAll();
+        phone.advance(10 * MINUTE);
+        assertEquals(1, phone.count("+8801", "near=Road 9, Dhaka"));
+        assertEquals("Road 9, Dhaka", phone.state.address);
+    }
+
+    @Test
+    public void addressOfAnotherPlaceIsNotUsed() {
+        triggerAt(at(23.5, 90.5, 15));
+        assertEquals("Road 9, Dhaka", phone.state.address);
+        engine.onLocation(at(23.55, 90.5, 15)); // More than 5 km away, and its address is not known yet.
+        assertNull(phone.state.address);
+    }
+
+    // --- calls ---
+
+    @Test
+    public void contactsAreCalledOneAfterAnotherTwice() {
+        phone.wantsCalls = true;
+        engine.trigger(SosTrigger.BUTTON, profile(0));
+        assertCalls(CallStatus.WAITING, "Ma", 15);
+        phone.advance(14 * SECOND);
+        assertCalls(CallStatus.WAITING, "Ma", 1);
+        assertEquals(0, phone.called.size());
+
+        phone.advance(SECOND);
+        assertCalls(CallStatus.CALLING, "Ma", 1);
+        phone.inCall = true;
+        phone.advance(40 * SECOND);
+        assertEquals("the call is still going on", Arrays.asList("+8801"), phone.called);
+
+        phone.inCall = false;
+        phone.advance(SECOND);
+        assertCalls(CallStatus.WAITING, "Rahim", 10);
+        assertEquals(1, phone.state.people.get(0).calls);
+        assertEquals(0, phone.state.people.get(1).calls);
+
+        phone.advance(5 * MINUTE);
+        assertEquals(Arrays.asList("+8801", "+8802", "+8801", "+8802"), phone.called);
+        assertEquals(CallStatus.DONE, phone.state.calls.status);
+        assertEquals(2, phone.state.people.get(1).calls);
+        assertEquals("nothing keeps ticking", 0, phone.countTimersWithin(2 * SECOND));
+    }
+
+    @Test
+    public void nobodyIsCalledDuringTheCountdownOrAfterCancelling() {
+        phone.wantsCalls = true;
+        engine.trigger(SosTrigger.SHAKE, profile(30));
+        phone.advance(29 * SECOND);
+        engine.cancel();
+        phone.advance(5 * MINUTE);
+        assertEquals(0, phone.called.size());
+    }
+
+    @Test
+    public void aCallOfTheUserIsNotInterrupted() {
+        phone.wantsCalls = true;
+        phone.inCall = true; // For example with the police.
+        engine.trigger(SosTrigger.BUTTON, profile(0));
+        phone.advance(10 * MINUTE);
+        assertEquals(0, phone.called.size());
+        phone.inCall = false;
+        phone.advance(9 * SECOND);
+        assertEquals("leaves time for a second attempt", 0, phone.called.size());
+        phone.advance(SECOND);
+        assertEquals(1, phone.called.size());
+    }
+
+    @Test
+    public void callsWaitForANetworkButNotForever() {
+        phone.wantsCalls = true;
+        phone.hasService = false;
+        engine.trigger(SosTrigger.BUTTON, profile(0));
+        phone.advance(4 * MINUTE);
+        assertEquals(0, phone.called.size());
+        phone.advance(2 * MINUTE);
+        assertEquals("the reading can be wrong", 1, phone.called.size());
+    }
+
+    @Test
+    public void callsStopForTheEmergencyNumberAndCanGoOnLater() {
+        phone.wantsCalls = true;
+        engine.trigger(SosTrigger.BUTTON, profile(0));
+        phone.advance(5 * SECOND);
+        engine.stopCalls();
+        phone.advance(5 * MINUTE);
+        assertEquals(CallStatus.STOPPED, phone.state.calls.status);
+        assertEquals(0, phone.called.size());
+
+        engine.resumeCalls();
+        phone.advance(SECOND);
+        assertEquals(Arrays.asList("+8801"), phone.called);
+    }
+
+    @Test
+    public void callsNeedTheWishOfTheUserAndThePermission() {
+        engine.trigger(SosTrigger.BUTTON, profile(0));
+        phone.advance(5 * MINUTE);
+        assertEquals(CallStatus.OFF, phone.state.calls.status);
+        assertEquals(0, phone.called.size());
+        engine.stop();
+
+        phone.wantsCalls = true;
+        phone.canCall = false;
+        engine.trigger(SosTrigger.BUTTON, profile(0));
+        engine.resumeCalls();
+        phone.advance(5 * MINUTE);
+        assertEquals(0, phone.called.size());
+    }
+
+    @Test
+    public void callsEndWithTheSos() {
+        phone.wantsCalls = true;
+        engine.trigger(SosTrigger.BUTTON, profile(0));
+        phone.advance(14 * SECOND);
+        engine.stop();
+        phone.advance(5 * MINUTE);
+        assertEquals(0, phone.called.size());
+        assertEquals(0, phone.timers.size());
     }
 
     // --- failures ---
@@ -350,10 +525,21 @@ public class SosEngineTest {
 
     @Test
     public void noContactsStillRunsSoTheLinkCanBeShared() {
-        engine.trigger(SosTrigger.BUTTON, new SosProfile("Munna", "", new ArrayList<Contact>(), 0));
+        engine.trigger(SosTrigger.BUTTON, new SosProfile("Anika", "", new ArrayList<Contact>(), 0));
         engine.onLiveLinkReady(LINK);
         assertEquals(Phase.ACTIVE, engine.phase());
         assertTrue(phone.state.shareText.contains(LINK));
+    }
+
+    @Test
+    public void onlyThoseWhoMayHaveTheAlertHearThatItIsOver() {
+        engine.trigger(SosTrigger.BUTTON, new SosProfile("Anika", "", Arrays.asList(new Contact("Ma", "+8801"),
+                new Contact("Rahim", "+8802"), new Contact("Sharmin", "+8803")), 0));
+        phone.confirm("+8801");
+        phone.fail("+8802");
+        List<String> names = new ArrayList<>();
+        for (Contact contact : engine.reached()) names.add(contact.getName());
+        assertEquals("Rahim has nothing yet, Sharmin's is on its way", Arrays.asList("Ma", "Sharmin"), names);
     }
 
     // --- after Android killed the app ---
@@ -403,11 +589,53 @@ public class SosEngineTest {
         assertEquals("re-opens the same live link", 1, restarted.liveLinkRequests);
     }
 
+    @Test
+    public void resumedSosDoesNotCallEveryoneAgain() {
+        phone.wantsCalls = true;
+        engine.trigger(SosTrigger.BUTTON, profile(0));
+        phone.advance(15 * SECOND);
+        FakePhone restarted = restart(engine.save());
+        restarted.advance(5 * MINUTE);
+        assertEquals(Arrays.asList("+8802", "+8801", "+8802"), restarted.called);
+    }
+
+    @Test
+    public void resumedSosKeepsTheCallsStopped() {
+        phone.wantsCalls = true;
+        engine.trigger(SosTrigger.BUTTON, profile(0));
+        engine.stopCalls();
+        FakePhone restarted = restart(engine.save());
+        restarted.advance(5 * MINUTE);
+        assertEquals(CallStatus.STOPPED, restarted.state.calls.status);
+        assertEquals(0, restarted.called.size());
+    }
+
     // --- helpers ---
 
     private static SosProfile profile(int countdown) {
-        return new SosProfile("Munna", "Save me", Arrays.asList(
+        return new SosProfile("Anika", "Save me", Arrays.asList(
                 new Contact("Ma", "+8801"), new Contact("Rahim", "+8802")), countdown);
+    }
+
+    /** An SOS in a place whose address is known at once. */
+    private void triggerAt(SosLocation place) {
+        engine.onLocation(place);
+        engine.trigger(SosTrigger.BUTTON, profile(0));
+        engine.onAddress(place, "Road 9, Dhaka");
+    }
+
+    private FakePhone restart(SosEngine.Saved saved) {
+        FakePhone restarted = new FakePhone();
+        restarted.now = phone.now + 5 * SECOND;
+        restarted.wantsCalls = true;
+        new SosEngine(restarted, TEXTS).resume(saved);
+        return restarted;
+    }
+
+    private void assertCalls(CallStatus status, String name, int secondsLeft) {
+        assertEquals(status, phone.state.calls.status);
+        assertEquals(name, phone.state.calls.name);
+        if (status == CallStatus.WAITING) assertEquals(secondsLeft, phone.state.calls.secondsLeft);
     }
 
     private SosLocation at(double lat, double lon, float accuracy) {
@@ -441,7 +669,13 @@ public class SosEngineTest {
     private final class FakePhone implements SosEngine.Host {
         long now = 1_800_000_000_000L;
         boolean hasService = true;
+        boolean wantsCalls;
+        boolean canCall = true;
+        boolean inCall;
         int liveLinkRequests;
+        SosLocation pagePosition;
+        String pageAddress;
+        final List<String> called = new ArrayList<>();
         SosState state = SosState.IDLE;
         final List<Sms> sms = new ArrayList<>();
         final List<Timer> timers = new ArrayList<>();
@@ -498,6 +732,12 @@ public class SosEngineTest {
             return count;
         }
 
+        int countTimersWithin(long ms) {
+            int count = 0;
+            for (Timer t : timers) if (t.at <= now + ms) count++;
+            return count;
+        }
+
         @Override public long now() { return now; }
 
         @Override public void schedule(Runnable task, long delayMs) { timers.add(new Timer(task, now + delayMs)); }
@@ -510,7 +750,19 @@ public class SosEngineTest {
 
         @Override public int batteryPercent() { return 45; }
 
-        @Override public void openLiveLink() { liveLinkRequests++; }
+        @Override public void openLiveLink(SosLocation known, String address) {
+            liveLinkRequests++;
+            pagePosition = known;
+            pageAddress = address;
+        }
+
+        @Override public boolean wantsCalls() { return wantsCalls; }
+
+        @Override public boolean canCall() { return canCall; }
+
+        @Override public void placeCall(String to) { called.add(to); }
+
+        @Override public boolean isInCall() { return inCall; }
 
         @Override public void onChanged(SosState newState) { state = newState; }
     }

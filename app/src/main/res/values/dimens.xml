@@ -3,11 +3,13 @@
     <!-- Wider on tablets, so that lines of text stay readable -->
     <dimen name="screen_padding">16dp</dimen>
     <dimen name="touch_target">48dp</dimen>
+    <!-- Around the figure that stands for a missing profile photo -->
+    <dimen name="photo_padding">28dp</dimen>
 
-    <!-- Buttons on the SOS screen. These are for low windows: a phone on its side, or a split
-         screen. Everywhere else the larger ones in values-h480dp are used. -->
-    <dimen name="sos_button">48dp</dimen>
-    <dimen name="sos_button_main">56dp</dimen>
-    <dimen name="sos_button_cancel">64dp</dimen>
-    <dimen name="sos_button_send">48dp</dimen>
+    <!-- For low windows: a phone on its side, or a split screen. Everywhere else the larger ones in
+         values-h600dp are used. -->
+    <dimen name="sos_button">176dp</dimen>
+    <dimen name="sos_countdown">136dp</dimen>
+    <dimen name="sos_gap">8dp</dimen>
+    <dimen name="logo">88dp</dimen>
 </resources>

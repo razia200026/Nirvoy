@@ -1,28 +1,54 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:paddingTop="6dp"
-    android:paddingBottom="6dp">
+    android:gravity="center_vertical"
+    android:minHeight="60dp"
+    android:orientation="horizontal"
+    tools:background="@color/sos_background_top"
+    tools:theme="@style/Theme.SafetyApp.Sos">
 
-    <TextView
-        android:id="@+id/tv_person_name"
-        android:layout_width="match_parent"
+    <LinearLayout
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:textAppearance="?attr/textAppearanceTitleMedium"
-        android:textColor="@color/on_sos"
-        tools:text="Ma" />
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp">
 
-    <TextView
-        android:id="@+id/tv_person_delivery"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:accessibilityLiveRegion="polite"
-        android:textAppearance="?attr/textAppearanceBodyLarge"
-        android:textColor="@color/on_sos"
-        tools:text="@string/delivery_delivered" />
+        <TextView
+            android:id="@+id/tv_person_name"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textAppearance="?attr/textAppearanceTitleMedium"
+            tools:text="Ma" />
+
+        <TextView
+            android:id="@+id/tv_person_delivery"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:accessibilityLiveRegion="polite"
+            android:textAppearance="?attr/textAppearanceBodyMedium"
+            tools:text="@string/delivery_delivered" />
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/img_person_done"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_marginStart="8dp"
+        android:layout_marginEnd="8dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/icon_done"
+        app:tint="@color/on_sos" />
+
+    <ImageButton
+        android:id="@+id/btn_person_call"
+        style="@style/Widget.App.IconButton"
+        android:src="@drawable/icon_call"
+        tools:ignore="ContentDescription" />
 </LinearLayout>

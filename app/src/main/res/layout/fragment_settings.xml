@@ -9,84 +9,141 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
+        android:paddingStart="@dimen/screen_padding"
+        android:paddingEnd="@dimen/screen_padding"
         android:paddingBottom="24dp">
 
         <TextView
             style="@style/Widget.App.Section"
-            android:layout_marginTop="0dp"
-            android:paddingStart="@dimen/screen_padding"
-            android:paddingEnd="@dimen/screen_padding"
+            android:layout_marginTop="4dp"
             android:text="@string/settings_sos" />
 
-        <include android:id="@+id/row_message" layout="@layout/item_setting" />
-
-        <include android:id="@+id/row_shakes" layout="@layout/item_setting" />
-
-        <include android:id="@+id/row_presses" layout="@layout/item_setting" />
-
-        <include android:id="@+id/row_pin" layout="@layout/item_setting" />
-
-        <com.google.android.material.materialswitch.MaterialSwitch
-            android:id="@+id/switch_beep"
-            style="@style/Widget.App.SwitchRow"
-            android:text="@string/settings_beep" />
-
-        <TextView
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.App.Card"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingStart="@dimen/screen_padding"
-            android:paddingEnd="80dp"
-            android:paddingBottom="8dp"
-            android:text="@string/settings_beep_why"
-            android:textAppearance="?attr/textAppearanceBodyMedium"
-            android:textColor="?attr/colorOnSurfaceVariant" />
+            android:layout_height="wrap_content">
 
-        <com.google.android.material.materialswitch.MaterialSwitch
-            android:id="@+id/switch_vibrate"
-            style="@style/Widget.App.SwitchRow"
-            android:text="@string/settings_vibrate" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:divider="@drawable/divider"
+                android:orientation="vertical"
+                android:showDividers="middle">
+
+                <include android:id="@+id/row_message" layout="@layout/item_setting" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switch_calls"
+                    style="@style/Widget.App.SwitchRow"
+                    app:drawableStartCompat="@drawable/icon_calling"
+                    app:drawableTint="?attr/colorOnSurfaceVariant" />
+
+                <include android:id="@+id/row_pin" layout="@layout/item_setting" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switch_beep"
+                    style="@style/Widget.App.SwitchRow"
+                    app:drawableStartCompat="@drawable/icon_sound"
+                    app:drawableTint="?attr/colorOnSurfaceVariant" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switch_vibrate"
+                    style="@style/Widget.App.SwitchRow"
+                    app:drawableStartCompat="@drawable/icon_vibration"
+                    app:drawableTint="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
         <TextView
             style="@style/Widget.App.Section"
-            android:paddingStart="@dimen/screen_padding"
-            android:paddingEnd="@dimen/screen_padding"
             android:text="@string/settings_protection" />
 
-        <include android:id="@+id/row_permissions" layout="@layout/item_setting" />
-
-        <com.google.android.material.materialswitch.MaterialSwitch
-            android:id="@+id/switch_voice"
-            style="@style/Widget.App.SwitchRow"
-            android:text="@string/voice_experimental" />
-
-        <Button
-            android:id="@+id/btn_voice_phrases"
-            style="@style/Widget.Material3.Button.TextButton"
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.App.Card"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="start|center_vertical"
-            android:minHeight="@dimen/touch_target"
-            android:paddingStart="@dimen/screen_padding"
-            android:paddingEnd="@dimen/screen_padding"
-            android:text="@string/voice_phrases"
-            android:visibility="gone" />
+            android:layout_height="wrap_content">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:divider="@drawable/divider"
+                android:orientation="vertical"
+                android:showDividers="middle">
+
+                <include android:id="@+id/row_shakes" layout="@layout/item_setting" />
+
+                <include android:id="@+id/row_presses" layout="@layout/item_setting" />
+
+                <include android:id="@+id/row_permissions" layout="@layout/item_setting" />
+
+                <include android:id="@+id/row_guide" layout="@layout/item_setting" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switch_voice"
+                    style="@style/Widget.App.SwitchRow"
+                    app:drawableStartCompat="@drawable/icon_mic"
+                    app:drawableTint="?attr/colorOnSurfaceVariant" />
+
+                <include android:id="@+id/row_voice_phrases" layout="@layout/item_setting" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
         <TextView
             style="@style/Widget.App.Section"
-            android:paddingStart="@dimen/screen_padding"
-            android:paddingEnd="@dimen/screen_padding"
             android:text="@string/settings_app" />
 
-        <include android:id="@+id/row_language" layout="@layout/item_setting" />
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.App.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
 
-        <include android:id="@+id/row_appearance" layout="@layout/item_setting" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:divider="@drawable/divider"
+                android:orientation="vertical"
+                android:showDividers="middle">
+
+                <include android:id="@+id/row_country" layout="@layout/item_setting" />
+
+                <include android:id="@+id/row_language" layout="@layout/item_setting" />
+
+                <include android:id="@+id/row_appearance" layout="@layout/item_setting" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
         <TextView
             style="@style/Widget.App.Section"
-            android:paddingStart="@dimen/screen_padding"
-            android:paddingEnd="@dimen/screen_padding"
             android:text="@string/settings_account" />
 
-        <include android:id="@+id/row_log_out" layout="@layout/item_setting" />
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.App.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:divider="@drawable/divider"
+                android:orientation="vertical"
+                android:showDividers="middle">
+
+                <include android:id="@+id/row_account" layout="@layout/item_setting" />
+
+                <include android:id="@+id/row_delete" layout="@layout/item_setting" />
+
+                <include android:id="@+id/row_privacy" layout="@layout/item_setting" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <TextView
+            android:id="@+id/tv_version"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:gravity="center"
+            android:textAppearance="?attr/textAppearanceBodySmall"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            tools:text="3.0.0" />
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

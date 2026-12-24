@@ -2,6 +2,7 @@ package com.example.safetyapp;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -15,10 +16,15 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Looper;
 import android.provider.Settings;
+import android.telephony.TelephonyManager;
+import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AutoCompleteTextView;
+import android.widget.ImageView;
+import android.widget.ListAdapter;
+import android.widget.ListView;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
@@ -26,23 +32,31 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
-import androidx.fragment.app.FragmentActivity;
+import androidx.recyclerview.widget.RecyclerView;
 
+import com.example.safetyapp.account.DeleteAccountFragment;
+import com.example.safetyapp.account.LoginActivity;
+import com.example.safetyapp.account.SignupActivity;
+import com.example.safetyapp.account.UserProfile;
+import com.example.safetyapp.account.WelcomeActivity;
+import com.example.safetyapp.helper.Country;
+import com.example.safetyapp.helper.PhoneMaker;
 import com.example.safetyapp.sos.Notifications;
 import com.example.safetyapp.sos.SosService;
 import com.example.safetyapp.sos.SosStore;
+import com.example.safetyapp.ui.ContactsFragment;
+import com.example.safetyapp.ui.CountryFragment;
 import com.example.safetyapp.ui.HomeFragment;
+import com.example.safetyapp.ui.ImSafeFragment;
 import com.example.safetyapp.ui.MessageFragment;
 import com.example.safetyapp.ui.NumbersFragment;
+import com.example.safetyapp.ui.PhoneGuideFragment;
 import com.example.safetyapp.ui.ProfileFragment;
 import com.example.safetyapp.ui.SettingsFragment;
 import com.example.safetyapp.ui.SetupFragment;
 import com.google.android.material.textfield.TextInputLayout;
 import com.google.firebase.FirebaseApp;
-import com.google.firebase.FirebaseNetworkException;
 import com.google.firebase.FirebaseOptions;
-import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
-import com.google.firebase.auth.FirebaseAuthUserCollisionException;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -51,12 +65,15 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.shadows.ShadowActivity;
+import org.robolectric.shadows.ShadowBuild;
 import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowToast;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -66,7 +83,7 @@ import java.util.List;
 public class ScreensTest {
 
     /** Only a place to put a fragment. */
-    public static class Host extends FragmentActivity {
+    public static class Host extends LanguageActivity {
         @Override
         protected void onCreate(android.os.Bundle state) {
             setTheme(R.style.Theme_SafetyApp);
@@ -132,9 +149,81 @@ public class ScreensTest {
         assertEquals("Allow text messages", textOf(home, R.id.tv_status_title));
         assertEquals(View.VISIBLE, home.findViewById(R.id.btn_status_fix).getVisibility());
 
-        shadowOf(app).grantPermissions(Manifest.permission.SEND_SMS, Manifest.permission.ACCESS_FINE_LOCATION,
-                Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.POST_NOTIFICATIONS);
+        beReady();
         assertEquals("SOS is ready", textOf(open(new HomeFragment()), R.id.tv_status_title));
+    }
+
+    @Test
+    public void homeDoesNotPromiseAnSosThatCannotGoOut() {
+        beReady();
+        TelephonyManager phone = app.getSystemService(TelephonyManager.class);
+        shadowOf(phone).setSimState(TelephonyManager.SIM_STATE_ABSENT);
+        View home = open(new HomeFragment());
+        assertEquals("No SIM card", textOf(home, R.id.tv_status_title));
+        assertEquals(View.GONE, home.findViewById(R.id.btn_status_fix).getVisibility());
+        assertFalse(home.findViewById(R.id.card_status).isClickable());
+
+        shadowOf(phone).setSimState(TelephonyManager.SIM_STATE_READY);
+        Settings.Global.putInt(app.getContentResolver(), Settings.Global.AIRPLANE_MODE_ON, 1);
+        host.windowFocusChanged(false).windowFocusChanged(true);
+        assertEquals("Flight mode is on", textOf(home, R.id.tv_status_title));
+        home.findViewById(R.id.btn_status_fix).performClick();
+        assertEquals(Settings.ACTION_AIRPLANE_MODE_SETTINGS,
+                shadowOf(host.get()).getNextStartedActivity().getAction());
+
+        Settings.Global.putInt(app.getContentResolver(), Settings.Global.AIRPLANE_MODE_ON, 0);
+        host.windowFocusChanged(false).windowFocusChanged(true); // As after closing the quick settings
+        assertEquals("SOS is ready", textOf(home, R.id.tv_status_title));
+    }
+
+    @Test
+    public void aContactCanBeChosenOrTypedIn() {
+        View screen = open(new ContactsFragment());
+        screen.findViewById(R.id.btn_contact_add).performClick();
+        ListView ways = ((AlertDialog) ShadowDialog.getLatestDialog()).getListView();
+        assertEquals(2, ways.getAdapter().getCount());
+        shadowOf(ways).performItemClick(0);
+        shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(Intent.ACTION_PICK, shadowOf(host.get()).getNextStartedActivityForResult().intent.getAction());
+
+        screen.findViewById(R.id.btn_contact_add).performClick();
+        shadowOf(((AlertDialog) ShadowDialog.getLatestDialog()).getListView()).performItemClick(1);
+        shadowOf(Looper.getMainLooper()).idle();
+        AlertDialog editor = (AlertDialog) ShadowDialog.getLatestDialog();
+        editor.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        assertTrue("nothing is saved without a name and number", editor.isShowing());
+        assertTrue(store.contacts().isEmpty());
+    }
+
+    // --- Language ---
+
+    @Test
+    @Config(qualifiers = "ar-rEG-ldrtl-w411dp-h891dp")
+    public void aPhoneInAnotherLanguageGetsEnglishAsAWhole() {
+        beReady();
+        store.setTestedAt(store.contacts().get(0).getPhone(), 1_700_049_600_000L);
+        View home = open(new HomeFragment());
+        assertEquals(View.LAYOUT_DIRECTION_LTR, home.getResources().getConfiguration().getLayoutDirection());
+        assertEquals("1 person will be alerted", textOf(home, R.id.tv_status_text));
+        RecyclerView contacts = open(new ContactsFragment()).findViewById(R.id.list_contacts);
+        contacts.measure(View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(1600, View.MeasureSpec.EXACTLY));
+        contacts.layout(0, 0, 800, 1600);
+        assertEquals("Test sent Nov 15, 2023", textOf(contacts, R.id.tv_contact_tested));
+        assertEquals("nothing to follow", "[English, বাংলা]", choicesOf(R.id.row_language));
+    }
+
+    @Test
+    public void theAppCanFollowThePhone() {
+        assertEquals("[Same as phone, English, বাংলা]", choicesOf(R.id.row_language));
+    }
+
+    private String choicesOf(int row) {
+        open(new SettingsFragment()).findViewById(row).performClick();
+        ListAdapter choices = ((AlertDialog) ShadowDialog.getLatestDialog()).getListView().getAdapter();
+        List<Object> texts = new ArrayList<>();
+        for (int i = 0; i < choices.getCount(); i++) texts.add(choices.getItem(i));
+        return texts.toString();
     }
 
     // --- Settings ---
@@ -166,13 +255,23 @@ public class ScreensTest {
     // --- Other screens ---
 
     @Test
-    public void appOpensWithoutDemandingPermissions() {
-        SplashActivity splash = Robolectric.buildActivity(SplashActivity.class).setup().get();
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1));
-        assertNull(shadowOf(splash).getLastRequestedPermission());
-        assertEquals(MainActivity.class.getName(),
-                shadowOf(splash).getNextStartedActivity().getComponent().getClassName());
-        assertTrue(splash.isFinishing());
+    public void appOpensWithTheFirstScreenAndDemandsNothing() {
+        MainActivity main = Robolectric.buildActivity(MainActivity.class).create().get();
+        assertNull(shadowOf(main).getLastRequestedPermission());
+        assertEquals(WelcomeActivity.class.getName(),
+                shadowOf(main).getNextStartedActivity().getComponent().getClassName());
+        assertTrue(main.isFinishing());
+    }
+
+    @Test
+    public void theFirstScreenLeadsToTheLogin() {
+        WelcomeActivity welcome = Robolectric.buildActivity(WelcomeActivity.class).setup().get();
+        assertEquals("offered in the other language", "বাংলা", textOf(welcome, R.id.btn_language));
+        welcome.findViewById(R.id.btn_have_account).performClick();
+        assertEquals(LoginActivity.class.getName(),
+                shadowOf(welcome).getNextStartedActivity().getComponent().getClassName());
+        welcome.findViewById(R.id.btn_privacy).performClick();
+        assertEquals("https://nirvoy-app.web.app/privacy", shadowOf(welcome).getNextStartedActivity().getDataString());
     }
 
     @Test
@@ -192,7 +291,8 @@ public class ScreensTest {
         refuseSms(screen, false); // No question: so it is for SMS in apps that do not come from a store.
         AlertDialog dialog = (AlertDialog) ShadowDialog.getLatestDialog();
         String steps = ((TextView) dialog.findViewById(android.R.id.message)).getText().toString();
-        assertTrue(steps, steps.contains("“Allow restricted settings”") && steps.contains("“Text messages (SMS)”"));
+        assertTrue(steps, steps.contains("“Allow restricted settings”")
+                && steps.contains("“" + app.getString(R.string.setup_sms) + "”"));
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
         shadowOf(Looper.getMainLooper()).idle();
         assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -268,28 +368,50 @@ public class ScreensTest {
     }
 
     @Test
-    public void usualLoginMistakesAreExplained() {
-        assertTrue(AuthErrors.isWrongPassword(
-                new FirebaseAuthInvalidCredentialsException("ERROR_INVALID_CREDENTIAL", "malformed or expired")));
-        assertEquals("This is not an email address", loginError(
-                new FirebaseAuthInvalidCredentialsException("ERROR_INVALID_EMAIL", "badly formatted")));
-        assertEquals("There already is an account with this email", loginError(
-                new FirebaseAuthUserCollisionException("ERROR_EMAIL_ALREADY_IN_USE", "in use")));
-        assertEquals("No internet connection", loginError(new FirebaseNetworkException("timeout")));
-        assertEquals("Could not log in: something else", loginError(new Exception("something else")));
+    public void homeTellsThatThePhoneHadStoppedTheProtection() {
+        beReady();
+        app.getSharedPreferences(SosService.THIS_PHONE, Context.MODE_PRIVATE)
+                .edit().putBoolean("guard_was_stopped", true).commit();
+        ShadowBuild.setBrand("Redmi");
+        View home = open(new HomeFragment());
+        assertEquals("Protection was off", textOf(home, R.id.tv_status_title));
+        home.findViewById(R.id.btn_status_fix).performClick();
+        assertEquals("the settings of this phone", "PHONE_GUIDE",
+                shadowOf(app).getNextStartedActivity().getStringExtra("screen"));
+        host.pause().resume();
+        assertEquals("told once", "SOS is ready", textOf(home, R.id.tv_status_title));
     }
 
-    private String loginError(Exception e) {
-        return AuthErrors.textOf(app, e, R.string.login_failed);
+    @Test
+    @Config(qualifiers = "w640dp-h360dp-land")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // Texts get their real height.
+    public void onItsSideThePhoneStillShowsTheWholeSosButton() {
+        beReady();
+        host = Robolectric.buildActivity(Host.class).setup();
+        host.get().setContentView(R.layout.activity_main);
+        View root = host.get().findViewById(R.id.main_root);
+        MainActivity.fitWindow(root);
+        host.get().getSupportFragmentManager().beginTransaction().add(R.id.main_content, new HomeFragment()).commitNow();
+        ViewCompat.dispatchApplyWindowInsets(root, new WindowInsetsCompat.Builder()
+                .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, 24, 0, 0)).build());
+        root.measure(View.MeasureSpec.makeMeasureSpec(640, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(360, View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, 640, 360);
+        View sos = root.findViewById(R.id.btn_sos);
+        android.graphics.Rect inSight = new android.graphics.Rect();
+        assertTrue(sos.getLocalVisibleRect(inSight));
+        assertEquals("nothing is cut off", sos.getHeight(), inSight.height());
+        assertTrue(sos.getHeight() >= 176);
     }
 
     @Test
     public void tabsAddTheRoomForTheNavigationBarOnlyOnce() {
-        MainActivity main = Robolectric.buildActivity(MainActivity.class).create().get();
-        View root = main.findViewById(R.id.main_root);
+        View root = LayoutInflater.from(Robolectric.buildActivity(Host.class).setup().get())
+                .inflate(R.layout.activity_main, null);
+        MainActivity.fitWindow(root);
         ViewCompat.dispatchApplyWindowInsets(root, new WindowInsetsCompat.Builder()
                 .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 96, 48)).build());
-        View tabs = main.findViewById(R.id.bottom_navigation);
+        View tabs = root.findViewById(R.id.bottom_navigation);
         assertEquals(96, root.getPaddingRight());
         assertEquals(0, tabs.getPaddingRight());
         assertEquals("the tabs reach behind the bar, their labels do not", 48, tabs.getPaddingBottom());
@@ -298,10 +420,11 @@ public class ScreensTest {
     @Test
     public void signUpNeedsANameForTheSos() {
         SignupActivity screen = Robolectric.buildActivity(SignupActivity.class).setup().get();
+        assertEquals(View.GONE, screen.findViewById(R.id.tv_signup_guest).getVisibility());
         screen.findViewById(R.id.btn_sign_up).performClick();
         assertNotNull(((TextInputLayout) screen.findViewById(R.id.field_name)).getError());
 
-        ((TextView) screen.findViewById(R.id.et_name)).setText("Munna");
+        ((TextView) screen.findViewById(R.id.et_name)).setText("Anika");
         ((TextView) screen.findViewById(R.id.et_mobile)).setText("not a number");
         screen.findViewById(R.id.btn_sign_up).performClick();
         assertNull(((TextInputLayout) screen.findViewById(R.id.field_name)).getError());
@@ -309,18 +432,71 @@ public class ScreensTest {
     }
 
     @Test
-    public void ambulanceDials999() {
-        ViewGroup list = open(new NumbersFragment()).findViewById(R.id.list_numbers);
-        list.getChildAt(2).performClick(); // After the introduction and the police.
+    public void emergencyNumbersAreThoseOfTheCountry() {
+        beIn("bd");
+        View screen = open(new NumbersFragment());
+        assertEquals("999", textOf(screen, R.id.tv_main_number));
+        screen.findViewById(R.id.card_main_number).performClick();
         assertEquals("tel:999", shadowOf(app).getNextStartedActivity().getDataString());
+        assertNotNull("the child helpline", screen.findViewWithTag("1098"));
+
+        beIn("jp");
+        screen = open(new NumbersFragment());
+        assertEquals("110", textOf(screen, R.id.tv_main_number));
+        assertNull(screen.findViewWithTag("1098"));
+        screen.findViewWithTag("119").performClick();
+        assertEquals("tel:119", shadowOf(app).getNextStartedActivity().getDataString());
     }
 
     @Test
     public void callingOnATabletWithoutPhoneAppDoesNotCrash() {
         shadowOf(app).checkActivities(true);
-        ViewGroup list = open(new NumbersFragment()).findViewById(R.id.list_numbers);
-        list.getChildAt(1).performClick();
+        open(new NumbersFragment()).findViewById(R.id.card_main_number).performClick();
         assertEquals("This device has no phone app", ShadowToast.getTextOfLatestToast());
+    }
+
+    @Test
+    public void theCountryCanBeFoundByItsName() throws InterruptedException {
+        View screen = open(new CountryFragment());
+        ListView list = screen.findViewById(R.id.list_countries);
+        assertTrue(list.getAdapter().getItem(0).toString().startsWith("Automatic"));
+        ((TextView) screen.findViewById(R.id.et_country)).setText("Nepal");
+        for (int i = 0; i < 100 && list.getAdapter().getCount() > 1; i++) { // The search runs in the background.
+            Thread.sleep(20);
+            shadowOf(Looper.getMainLooper()).idle();
+        }
+        assertEquals(1, list.getAdapter().getCount());
+        list.performItemClick(null, 0, 0);
+        assertEquals("NP", Country.here(app));
+        assertTrue(host.get().isFinishing());
+    }
+
+    @Test
+    public void homeOffersTheEmergencyNumber() {
+        beIn("us");
+        View home = open(new HomeFragment());
+        assertEquals("Call 911", textOf(home, R.id.tv_emergency_call));
+        home.findViewById(R.id.card_emergency).performClick();
+        assertEquals("tel:911", shadowOf(app).getNextStartedActivity().getDataString());
+    }
+
+    @Test
+    public void homeTellsWhatElseStartsAnSos() {
+        settings.edit().putInt(SosService.SETTING_SHAKES, 4).putInt(SosService.SETTING_PRESSES, 0).commit();
+        assertTrue(textOf(open(new HomeFragment()), R.id.tv_sos_hint).endsWith("Also works: shake 4×"));
+        settings.edit().putInt(SosService.SETTING_PRESSES, 5).commit();
+        assertTrue(textOf(open(new HomeFragment()), R.id.tv_sos_hint)
+                .endsWith("Also works: shake 4× or press power 5×"));
+    }
+
+    @Test
+    public void iAmSafeOpensTheSmsAppWithEveryone() {
+        store.setContacts(Arrays.asList(new Contact("Ma", "+8801711111111"), new Contact("Rahim", "+8801811111111")));
+        open(new ImSafeFragment()).findViewById(R.id.btn_safe_sms).performClick();
+        Intent sms = shadowOf(host.get()).getNextStartedActivity();
+        assertEquals(Intent.ACTION_SENDTO, sms.getAction());
+        assertEquals("+8801711111111;+8801811111111", sms.getData().getSchemeSpecificPart());
+        assertEquals("I'm safe now.", sms.getStringExtra("sms_body"));
     }
 
     @Test
@@ -328,17 +504,83 @@ public class ScreensTest {
         assertEquals("", UserProfile.real("Full Name"));
         assertEquals("", UserProfile.real("+1234567890"));
         assertEquals("", UserProfile.real(null));
-        assertEquals("Munna", UserProfile.real(" Munna "));
+        assertEquals("Anika", UserProfile.real(" Anika "));
+    }
+
+    @Test
+    public void deletingEverythingIsConfirmedFirst() {
+        open(new DeleteAccountFragment()).findViewById(R.id.btn_delete).performClick();
+        AlertDialog question = (AlertDialog) ShadowDialog.getLatestDialog();
+        assertTrue(question.isShowing());
+        question.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+        shadowOf(Looper.getMainLooper()).idle();
+        assertFalse(question.isShowing());
+        assertNull(shadowOf(host.get()).getNextStartedActivity());
+    }
+
+    @Test
+    public void theGuideForThisPhoneIsMarkedAsDone() {
+        ShadowBuild.setBrand("Redmi");
+        View screen = open(new PhoneGuideFragment());
+        assertTrue(textOf(screen, R.id.tv_guide_intro).startsWith("Redmi phones"));
+        assertEquals(3, ((ViewGroup) screen.findViewById(R.id.list_guide)).getChildCount());
+        screen.findViewById(R.id.btn_guide_done).performClick();
+        assertTrue(PhoneMaker.isDone(app));
+        assertTrue(host.get().isFinishing());
+    }
+
+    @Test
+    public void locationInTheBackgroundIsExplainedBeforeAndroidAsks() {
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION);
+        setupButton(open(new SetupFragment()), R.string.setup_background).performClick();
+        AlertDialog dialog = (AlertDialog) ShadowDialog.getLatestDialog();
+        String text = ((TextView) dialog.findViewById(android.R.id.message)).getText().toString();
+        assertTrue(text, text.contains("collects location data") && text.contains("even when the app is closed"));
+        assertNull("not asked yet", shadowOf(host.get()).getLastRequestedPermission());
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(Manifest.permission.ACCESS_BACKGROUND_LOCATION,
+                shadowOf(host.get()).getLastRequestedPermission().requestedPermissions[0]);
     }
 
     // --- helpers ---
 
+    /** One contact, and everything allowed that an SOS needs. */
+    private void beReady() {
+        shadowOf(app.getPackageManager()).setSystemFeature(PackageManager.FEATURE_TELEPHONY, true);
+        shadowOf(app).grantPermissions(Manifest.permission.SEND_SMS, Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.POST_NOTIFICATIONS);
+        store.setContacts(Collections.singletonList(new Contact("Ma", "+8801711111111")));
+    }
+
+    private void beIn(String country) {
+        shadowOf(app.getSystemService(TelephonyManager.class)).setNetworkCountryIso(country);
+    }
+
     private org.robolectric.android.controller.ActivityController<Host> host;
+
+    /** A screen reader must find every text, and a name for every button without one. */
+    private static void checkForScreenReader(View view) {
+        int importance = view.getImportantForAccessibility();
+        if (view.getVisibility() != View.VISIBLE
+                || importance == View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS) return;
+        boolean isText = view instanceof TextView && ((TextView) view).length() > 0;
+        if (isText && view.getId() != R.id.tv_contact_initial) { // Only the first letter of the name next to it.
+            assertNotEquals(view.toString(), View.IMPORTANT_FOR_ACCESSIBILITY_NO, importance);
+        }
+        if (view instanceof ImageView && view.isClickable()) assertNotNull(view.toString(), view.getContentDescription());
+        if (view instanceof ViewGroup && !(view instanceof TextInputLayout)) {
+            for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
+                checkForScreenReader(((ViewGroup) view).getChildAt(i));
+            }
+        }
+    }
 
     private View open(Fragment fragment) {
         host = Robolectric.buildActivity(Host.class).setup();
         host.get().getSupportFragmentManager().beginTransaction().add(android.R.id.content, fragment).commitNow();
         shadowOf(Looper.getMainLooper()).idle();
+        checkForScreenReader(fragment.requireView());
         return fragment.requireView();
     }
 
@@ -371,6 +613,10 @@ public class ScreensTest {
         return started == null ? null : started.getAction();
     }
 
+    private static String textOf(android.app.Activity activity, int id) {
+        return ((TextView) activity.findViewById(id)).getText().toString();
+    }
+
     private static String textOf(View root, int id) {
         return ((TextView) root.findViewById(id)).getText().toString();
     }
@@ -380,11 +626,14 @@ public class ScreensTest {
     }
 
     private static View setupButton(View screen, int title) {
-        ViewGroup list = screen.findViewById(R.id.list_setup);
-        for (int i = 0; i < list.getChildCount(); i++) {
-            TextView text = list.getChildAt(i).findViewById(R.id.tv_setup_title);
-            if (screen.getContext().getString(title).contentEquals(text.getText())) {
-                return list.getChildAt(i).findViewById(R.id.btn_setup_allow);
+        ViewGroup groups = screen.findViewById(R.id.list_setup);
+        for (int g = 0; g < groups.getChildCount(); g++) {
+            ViewGroup list = groups.getChildAt(g).findViewById(R.id.list_setup_group);
+            for (int i = 0; i < list.getChildCount(); i++) {
+                TextView text = list.getChildAt(i).findViewById(R.id.tv_setup_title);
+                if (screen.getContext().getString(title).contentEquals(text.getText())) {
+                    return list.getChildAt(i).findViewById(R.id.btn_setup_allow);
+                }
             }
         }
         throw new AssertionError("not in the list");

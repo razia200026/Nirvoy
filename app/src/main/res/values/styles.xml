@@ -1,78 +1,113 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
+    <style name="Widget.App.Toolbar" parent="Widget.Material3Expressive.Toolbar">
+        <item name="titleTextAppearance">?attr/textAppearanceHeadlineSmall</item>
+        <item name="navigationIconTint">?attr/colorOnSurface</item>
+        <item name="android:layout_marginEnd">0dp</item>
+    </style>
+
     <style name="Widget.App.Card" parent="Widget.Material3.CardView.Filled">
         <item name="cardBackgroundColor">?attr/colorSurfaceContainer</item>
-        <item name="cardCornerRadius">16dp</item>
+        <item name="cardCornerRadius">24dp</item>
     </style>
 
-    <style name="Widget.App.Button" parent="Widget.Material3.Button">
-        <item name="android:minHeight">56dp</item>
-        <item name="android:textSize">16sp</item>
+    <!-- The large buttons at the end of a screen. Text buttons and .Small are for lists and cards. -->
+    <style name="Widget.App.Button" parent="Widget.Material3Expressive.Button">
+        <item name="materialSizeOverlay">@style/SizeOverlay.Material3Expressive.Button.Medium</item>
+        <item name="android:maxWidth">480dp</item>
+        <item name="iconGravity">textStart</item>
     </style>
 
-    <style name="Widget.App.Button.Tonal" parent="Widget.Material3.Button.TonalButton">
-        <item name="android:minHeight">56dp</item>
-        <item name="android:textSize">16sp</item>
+    <style name="Widget.App.Button.Tonal" parent="Widget.Material3Expressive.Button.TonalButton">
+        <item name="materialSizeOverlay">@style/SizeOverlay.Material3Expressive.Button.Medium</item>
+        <item name="android:maxWidth">480dp</item>
+        <item name="iconGravity">textStart</item>
     </style>
 
-    <style name="Widget.App.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
-        <item name="android:minHeight">56dp</item>
-        <item name="android:textSize">16sp</item>
+    <style name="Widget.App.Button.Outlined" parent="Widget.Material3Expressive.Button.OutlinedButton">
+        <item name="materialSizeOverlay">@style/SizeOverlay.Material3Expressive.Button.Medium</item>
+        <item name="android:maxWidth">480dp</item>
+        <item name="iconGravity">textStart</item>
     </style>
 
-    <style name="Widget.App.Button.Small" parent="Widget.Material3.Button.TonalButton">
-        <item name="android:minHeight">48dp</item>
+    <style name="Widget.App.Button.Small" parent="Widget.Material3Expressive.Button.TonalButton">
+        <item name="android:minHeight">@dimen/touch_target</item>
+    </style>
+
+    <style name="Widget.App.Button.Text" parent="Widget.Material3Expressive.Button.TextButton">
+        <item name="android:minHeight">@dimen/touch_target</item>
+    </style>
+
+    <style name="Widget.App.IconButton" parent="">
+        <item name="android:layout_width">@dimen/touch_target</item>
+        <item name="android:layout_height">@dimen/touch_target</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:scaleType">center</item>
+        <item name="tint">?attr/colorOnSurfaceVariant</item>
+    </style>
+
+    <!-- An icon in a coloured circle -->
+    <style name="Widget.App.Badge" parent="">
+        <item name="android:layout_width">44dp</item>
+        <item name="android:layout_height">44dp</item>
+        <item name="android:background">@drawable/circle</item>
+        <item name="android:backgroundTint">?attr/colorPrimaryContainer</item>
+        <item name="android:importantForAccessibility">no</item>
+        <item name="android:scaleType">center</item>
+        <item name="tint">?attr/colorOnPrimaryContainer</item>
+    </style>
+
+    <!-- The picture at the top of a screen that asks for one thing -->
+    <style name="Widget.App.Badge.Large">
+        <item name="android:layout_width">96dp</item>
+        <item name="android:layout_height">96dp</item>
+        <item name="android:padding">24dp</item>
+        <item name="android:scaleType">fitCenter</item>
     </style>
 
     <style name="Widget.App.TextInput" parent="Widget.Material3.TextInputLayout.OutlinedBox">
         <item name="android:layout_marginTop">8dp</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.App.Field</item>
     </style>
 
     <style name="Widget.App.Dropdown" parent="Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu">
         <item name="android:layout_marginTop">8dp</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.App.Field</item>
     </style>
 
     <!-- A setting with a switch: the whole row can be tapped, and screen readers read it as one. -->
     <style name="Widget.App.SwitchRow" parent="Widget.Material3.CompoundButton.MaterialSwitch">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:minHeight">56dp</item>
-        <item name="android:paddingStart">@dimen/screen_padding</item>
-        <item name="android:paddingEnd">@dimen/screen_padding</item>
+        <item name="android:minHeight">64dp</item>
+        <item name="android:paddingTop">10dp</item>
+        <item name="android:paddingBottom">10dp</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:drawablePadding">20dp</item>
         <item name="android:textAppearance">?attr/textAppearanceBodyLarge</item>
         <item name="android:background">?attr/selectableItemBackground</item>
     </style>
 
-    <style name="TextAppearance.App.Section" parent="TextAppearance.Material3.TitleSmall">
-        <item name="android:textColor">?attr/colorPrimary</item>
-    </style>
-
+    <!-- The heading of a group of settings, above its card -->
     <style name="Widget.App.Section" parent="">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginTop">24dp</item>
         <item name="android:layout_marginBottom">8dp</item>
-        <item name="android:textAppearance">@style/TextAppearance.App.Section</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:textAppearance">?attr/textAppearanceTitleSmall</item>
+        <item name="android:textColor">?attr/colorPrimary</item>
     </style>
 
     <style name="ShapeAppearance.App.Circle" parent="">
         <item name="cornerSize">50%</item>
     </style>
 
-    <!-- Buttons on the red SOS screen -->
-    <style name="Widget.App.Button.OnSos" parent="Widget.App.Button">
-        <item name="backgroundTint">@color/on_sos</item>
-        <item name="android:textColor">@color/sos_background</item>
-        <item name="iconTint">@color/sos_background</item>
-        <item name="android:textSize">20sp</item>
-        <item name="android:minHeight">@dimen/sos_button_main</item>
-    </style>
-
-    <style name="Widget.App.Button.OnSos.Outlined" parent="Widget.App.Button.Outlined">
-        <item name="strokeColor">@color/on_sos</item>
-        <item name="android:textColor">@color/on_sos</item>
-        <item name="android:textSize">18sp</item>
-        <item name="android:minHeight">@dimen/sos_button</item>
+    <style name="ShapeAppearance.App.Field" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">16dp</item>
     </style>
 </resources>
