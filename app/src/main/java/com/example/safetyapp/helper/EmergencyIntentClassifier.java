@@ -502,7 +502,7 @@ public class EmergencyIntentClassifier {
      * Normalize text for processing (supports English, Hindi, and Bangla)
      */
     private static String normalizeText(String text) {
-        return text.toLowerCase()
+        return text.toLowerCase(Locale.ROOT)
                    .replaceAll("[^a-z0-9\\s\\u0900-\\u097F\\u0980-\\u09FF]", " ") // Keep English, numbers, Devanagari (Hindi), and Bengali (Bangla)
                    .replaceAll("\\s+", " ")
                    .trim();

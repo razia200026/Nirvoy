@@ -12,7 +12,6 @@ import android.content.pm.ServiceInfo;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.media.ToneGenerator;
-import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -31,9 +30,9 @@ import androidx.lifecycle.MutableLiveData;
 
 import com.example.safetyapp.MainActivity;
 import com.example.safetyapp.R;
-import com.example.safetyapp.SetupActivity;
 import com.example.safetyapp.VideoRecordingService;
 import com.example.safetyapp.sos.SosState.Phase;
+import com.example.safetyapp.ui.Screen;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 
@@ -125,7 +124,7 @@ public class SosService extends Service
         super.onCreate();
         running = true;
         store = SosStore.get(this);
-        engine = new SosEngine(this);
+        engine = new SosEngine(this, new SosMessage(this));
         sms = new SmsGateway(this, this);
         sensors = new TriggerSensors(this, this::startSos);
         locationFeed = new LocationFeed(this, this::onFix);
@@ -243,9 +242,7 @@ public class SosService extends Service
 
     @Override
     public int batteryPercent() {
-        int percent = getSystemService(BatteryManager.class)
-                .getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
-        return percent >= 0 && percent <= 100 ? percent : -1;
+        return Battery.percent(this);
     }
 
     @Override
@@ -258,7 +255,7 @@ public class SosService extends Service
                 shareId = LiveLocationSession.newId();
                 store.setActiveShareId(shareId);
             }
-            livePage = new LiveLocationSession(shareId, user.getUid(), this);
+            livePage = new LiveLocationSession(this, shareId, user.getUid(), true, this);
             livePage.open();
         } catch (RuntimeException e) { // The live page is an extra. It must never stop an SOS.
             Log.e(TAG, "No live page for this SOS", e);
@@ -423,25 +420,25 @@ public class SosService extends Service
         int shakes = settings.getInt(SETTING_SHAKES, DEFAULT_COUNT);
         int presses = settings.getInt(SETTING_PRESSES, DEFAULT_COUNT);
         String text;
-        Class<?> screen = MainActivity.class;
+        Intent screen = new Intent(this, MainActivity.class);
         if (!SmsGateway.isAllowed(this)) {
-            text = getString(R.string.guard_no_sms);
-            screen = SetupActivity.class;
+            text = text(R.string.guard_no_sms);
+            screen = Screen.SETUP.intent(this);
         } else if (store.contacts().isEmpty()) {
-            text = getString(R.string.guard_no_contacts);
+            text = text(R.string.guard_no_contacts);
         } else if (shakes > 0 && presses > 0) {
-            text = getString(R.string.guard_both, shakes, presses);
+            text = text(R.string.guard_both, shakes, presses);
         } else if (shakes > 0) {
-            text = getString(R.string.guard_shake, shakes);
+            text = text(R.string.guard_shake, shakes);
         } else {
-            text = getString(R.string.guard_power, presses);
+            text = text(R.string.guard_power, presses);
         }
         return new NotificationCompat.Builder(this, Notifications.CHANNEL_GUARD)
                 .setSmallIcon(R.drawable.ic_sos)
-                .setContentTitle(getString(R.string.guard_title))
+                .setContentTitle(text(R.string.guard_title))
                 .setContentText(text)
-                .setContentIntent(PendingIntent.getActivity(this, 0,
-                        new Intent(this, screen), PendingIntent.FLAG_IMMUTABLE))
+                .setContentIntent(PendingIntent.getActivity(this, 0, screen,
+                        PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT))
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setOngoing(true)
                 .build();
@@ -462,26 +459,31 @@ public class SosService extends Service
                 .setOnlyAlertOnce(true)
                 .setOngoing(true);
         if (state.phase == Phase.COUNTDOWN) {
-            return builder.setContentTitle(getString(R.string.sos_sending_title))
-                    .setContentText(getString(R.string.sos_countdown_hint))
+            return builder.setContentTitle(text(R.string.sos_sending_title))
+                    .setContentText(text(R.string.sos_countdown_hint))
                     .setWhen(now() + state.secondsLeft * 1000L)
                     .setUsesChronometer(true)
                     .setChronometerCountDown(true)
                     .setFullScreenIntent(screen, true)
-                    .addAction(R.drawable.ic_cancel, getString(R.string.sos_cancel), action(ACTION_CANCEL))
-                    .addAction(R.drawable.ic_send, getString(R.string.sos_send_now), action(ACTION_SEND_NOW))
+                    .addAction(R.drawable.ic_cancel, text(R.string.cancel), action(ACTION_CANCEL))
+                    .addAction(R.drawable.ic_send, text(R.string.sos_send_now), action(ACTION_SEND_NOW))
                     .build();
         }
         shownText = activeText(state);
-        return builder.setContentTitle(getString(R.string.sos_active_title))
+        return builder.setContentTitle(text(R.string.sos_active_title))
                 .setContentText(shownText)
                 .build();
     }
 
     private String activeText(SosState state) {
-        if (state.people.isEmpty()) return getString(R.string.sos_no_contacts);
-        if (state.needsSmsPermission()) return getString(R.string.sos_needs_sms_permission);
-        return getString(R.string.sos_alerted_count, state.alertedCount(), state.people.size());
+        if (state.people.isEmpty()) return text(R.string.sos_no_contacts);
+        if (state.needsSmsPermission()) return text(R.string.sos_needs_sms_permission);
+        return text(R.string.sos_alerted_count, state.alertedCount(), state.people.size());
+    }
+
+    /** Before Android 13, only screens follow the language chosen in the app by themselves. */
+    private String text(int id, Object... values) {
+        return ContextCompat.getContextForLanguage(this).getString(id, values);
     }
 
     private PendingIntent action(String action) {

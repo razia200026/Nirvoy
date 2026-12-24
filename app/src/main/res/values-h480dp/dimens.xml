@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="sos_button">56dp</dimen>
+    <dimen name="sos_button_main">72dp</dimen>
+    <dimen name="sos_button_cancel">88dp</dimen>
+    <dimen name="sos_button_send">64dp</dimen>
+</resources>

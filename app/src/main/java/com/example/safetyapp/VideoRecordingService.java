@@ -246,15 +246,16 @@ public class VideoRecordingService extends LifecycleService {
         PendingIntent stop = PendingIntent.getService(this, 0,
                 new Intent(this, VideoRecordingService.class).setAction(ACTION_STOP),
                 PendingIntent.FLAG_IMMUTABLE);
+        Context texts = ContextCompat.getContextForLanguage(this);
         return new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_camera)
-                .setContentTitle(getString(R.string.video_recording_title))
-                .setContentText(getString(R.string.video_recording_text))
+                .setSmallIcon(R.drawable.icon_video)
+                .setContentTitle(texts.getString(R.string.video_recording_title))
+                .setContentText(texts.getString(R.string.video_recording_text))
                 .setWhen(System.currentTimeMillis() + RECORD_DURATION_MS)
                 .setUsesChronometer(true)
                 .setChronometerCountDown(true)
                 .setContentIntent(open)
-                .addAction(R.drawable.ic_stop_24, getString(R.string.video_stop), stop)
+                .addAction(R.drawable.ic_stop_24, texts.getString(R.string.action_video_stop), stop)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setSilent(true)
                 .setOngoing(true)
@@ -262,10 +263,11 @@ public class VideoRecordingService extends LifecycleService {
     }
 
     private void showSavedNotification(Uri video) {
+        Context texts = ContextCompat.getContextForLanguage(this);
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_camera)
-                .setContentTitle(getString(R.string.video_saved_title))
-                .setContentText(getString(R.string.video_saved_text))
+                .setSmallIcon(R.drawable.icon_video)
+                .setContentTitle(texts.getString(R.string.video_saved_title))
+                .setContentText(texts.getString(R.string.video_saved_text))
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setSilent(true)
                 .setAutoCancel(true);
@@ -279,9 +281,9 @@ public class VideoRecordingService extends LifecycleService {
 
     private void createNotificationChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
-        NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "Video Recording",
+        NotificationChannel channel = new NotificationChannel(CHANNEL_ID,
+                ContextCompat.getContextForLanguage(this).getString(R.string.video_channel),
                 NotificationManager.IMPORTANCE_LOW);
-        channel.setDescription("Background video recording for safety evidence");
         channel.enableVibration(false);
         channel.setSound(null, null);
         channel.setShowBadge(false);

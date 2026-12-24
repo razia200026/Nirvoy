@@ -27,8 +27,7 @@ public class BootReceiver extends BroadcastReceiver {
 
         SosService.refresh(context);
 
-        if (!context.getSharedPreferences(SosService.SETTINGS, Context.MODE_PRIVATE)
-                .getBoolean("voice_detection", false)) return;
+        if (!VoiceDetectionService.isOn(context)) return;
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             ContextCompat.startForegroundService(context, new Intent(context, VoiceDetectionService.class));
         } else {
@@ -39,12 +38,13 @@ public class BootReceiver extends BroadcastReceiver {
     }
 
     private void showVoicePaused(Context context) {
+        Context texts = ContextCompat.getContextForLanguage(context);
         try {
             NotificationManagerCompat.from(context).notify(Notifications.VOICE_PAUSED,
                     new NotificationCompat.Builder(context, Notifications.CHANNEL_GUARD)
                             .setSmallIcon(R.drawable.ic_microphone)
-                            .setContentTitle(context.getString(R.string.voice_paused_title))
-                            .setContentText(context.getString(R.string.voice_paused_text))
+                            .setContentTitle(texts.getString(R.string.voice_paused_title))
+                            .setContentText(texts.getString(R.string.voice_paused_text))
                             .setContentIntent(PendingIntent.getActivity(context, 0,
                                     new Intent(context, MainActivity.class), PendingIntent.FLAG_IMMUTABLE))
                             .setAutoCancel(true)

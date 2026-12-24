@@ -4,6 +4,10 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.util.Log;
 
+import androidx.annotation.Nullable;
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MutableLiveData;
+
 import com.example.safetyapp.Contact;
 
 import org.json.JSONArray;
@@ -23,6 +27,9 @@ public final class SosStore {
     private static final String MESSAGE = "message";
     private static final String COUNTDOWN = "countdown_seconds";
     private static final String CONTACTS = "contacts";
+    private static final String MOBILE = "mobile";
+    private static final String PIN = "pin";
+    private static final String TESTED = "tested_";
     private static final String LAST_LOCATION = "last_location";
     private static final String ACTIVE_SOS = "active_sos";
     private static final String ACTIVE_SOS_SEEN = "active_sos_seen";
@@ -35,6 +42,7 @@ public final class SosStore {
     private static SosStore instance;
 
     private final SharedPreferences prefs;
+    private final MutableLiveData<SosProfile> profileLive;
 
     public static synchronized SosStore get(Context context) {
         if (instance == null) instance = new SosStore(context.getApplicationContext());
@@ -43,6 +51,7 @@ public final class SosStore {
 
     private SosStore(Context context) {
         prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE);
+        profileLive = new MutableLiveData<>(profile());
     }
 
     public boolean hasUser() {
@@ -51,29 +60,52 @@ public final class SosStore {
 
     /** One account's contacts must never be alerted for another, so a new user starts empty. */
     public void setUser(String uid) {
-        if (!uid.equals(prefs.getString(UID, null))) {
-            prefs.edit().clear().putString(UID, uid).apply();
-        }
+        if (!uid.equals(prefs.getString(UID, null))) saveProfile(prefs.edit().clear().putString(UID, uid));
     }
 
     public void clear() {
-        prefs.edit().clear().apply();
+        saveProfile(prefs.edit().clear());
     }
 
     public SosProfile profile() {
-        return new SosProfile(prefs.getString(USER_NAME, null), message(), contacts(), countdownSeconds());
+        return new SosProfile(userName(), message(), contacts(), countdownSeconds());
+    }
+
+    /** For screens that show any of it. It can also change on another phone. */
+    public LiveData<SosProfile> profileLive() {
+        return profileLive;
+    }
+
+    private void saveProfile(SharedPreferences.Editor change) {
+        change.apply();
+        profileLive.setValue(profile());
+    }
+
+    /** Empty if unknown. */
+    public String userName() {
+        return prefs.getString(USER_NAME, "");
     }
 
     public void setUserName(String name) {
-        prefs.edit().putString(USER_NAME, name).apply();
+        saveProfile(prefs.edit().putString(USER_NAME, name));
     }
 
+    /** The user's own number, for the live page. Empty if unknown. */
+    public String mobile() {
+        return prefs.getString(MOBILE, "");
+    }
+
+    public void setMobile(String mobile) {
+        prefs.edit().putString(MOBILE, mobile).apply();
+    }
+
+    /** Empty if the user has not written one. */
     public String message() {
-        return prefs.getString(MESSAGE, SosProfile.DEFAULT_MESSAGE);
+        return prefs.getString(MESSAGE, "");
     }
 
     public void setMessage(String message) {
-        prefs.edit().putString(MESSAGE, message).apply();
+        saveProfile(prefs.edit().putString(MESSAGE, message));
     }
 
     public int countdownSeconds() {
@@ -81,7 +113,7 @@ public final class SosStore {
     }
 
     public void setCountdownSeconds(int seconds) {
-        prefs.edit().putInt(COUNTDOWN, seconds).apply();
+        saveProfile(prefs.edit().putInt(COUNTDOWN, seconds));
     }
 
     public List<Contact> contacts() {
@@ -95,10 +127,28 @@ public final class SosStore {
 
     public void setContacts(List<Contact> contacts) {
         try {
-            prefs.edit().putString(CONTACTS, toJson(contacts).toString()).apply();
+            saveProfile(prefs.edit().putString(CONTACTS, toJson(contacts).toString()));
         } catch (JSONException e) {
             Log.e(TAG, "Could not store contacts", e);
         }
+    }
+
+    /** When this number last got a test message, or 0. */
+    public long testedAt(String phone) {
+        return prefs.getLong(TESTED + phone, 0);
+    }
+
+    public void setTestedAt(String phone, long time) {
+        prefs.edit().putLong(TESTED + phone, time).apply();
+    }
+
+    @Nullable
+    String pinHash() {
+        return prefs.getString(PIN, null);
+    }
+
+    void setPinHash(@Nullable String hash) {
+        prefs.edit().putString(PIN, hash).apply();
     }
 
     /** Null if no position has ever been seen. */

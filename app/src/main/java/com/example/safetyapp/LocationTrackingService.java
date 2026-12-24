@@ -18,6 +18,7 @@ import android.util.Log;
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.ServiceCompat;
+import androidx.core.content.ContextCompat;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
@@ -25,6 +26,7 @@ import com.example.safetyapp.sos.LiveLocationSession;
 import com.example.safetyapp.sos.LocationFeed;
 import com.example.safetyapp.sos.Notifications;
 import com.example.safetyapp.sos.SosLocation;
+import com.example.safetyapp.ui.Screen;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 
@@ -38,15 +40,16 @@ public class LocationTrackingService extends Service implements LiveLocationSess
     private static final long INTERVAL_MS = 5_000;
     private static final long MAX_DURATION_MS = 60 * 60_000;
 
-    private static final MutableLiveData<Boolean> SHARING = new MutableLiveData<>(false);
+    private static final MutableLiveData<String> LINK = new MutableLiveData<>();
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private LocationFeed locationFeed;
     private LiveLocationSession livePage;
     private long endsAt;
 
-    public static LiveData<Boolean> sharing() {
-        return SHARING;
+    /** The link of the sharing that is going on, or null. */
+    public static LiveData<String> link() {
+        return LINK;
     }
 
     /** Call from a visible screen. Returns the link to send to contacts. */
@@ -85,10 +88,11 @@ public class LocationTrackingService extends Service implements LiveLocationSess
             stopSelf();
             return START_NOT_STICKY;
         }
-        livePage = new LiveLocationSession(intent.getStringExtra(EXTRA_SHARE_ID), user.getUid(), this);
+        String shareId = intent.getStringExtra(EXTRA_SHARE_ID);
+        livePage = new LiveLocationSession(this, shareId, user.getUid(), false, this);
         livePage.open();
         locationFeed.start(INTERVAL_MS);
-        SHARING.setValue(true);
+        LINK.setValue(LiveLocationSession.urlOf(shareId));
         endsAt = SystemClock.elapsedRealtime() + MAX_DURATION_MS;
         handler.removeCallbacksAndMessages(null);
         handler.postDelayed(this::stopSelf, MAX_DURATION_MS);
@@ -119,7 +123,7 @@ public class LocationTrackingService extends Service implements LiveLocationSess
         handler.removeCallbacksAndMessages(null);
         locationFeed.stop();
         if (livePage != null) livePage.close();
-        SHARING.setValue(false);
+        LINK.setValue(null);
         super.onDestroy();
     }
 
@@ -131,16 +135,17 @@ public class LocationTrackingService extends Service implements LiveLocationSess
 
     private Notification createNotification() {
         PendingIntent open = PendingIntent.getActivity(this, 0,
-                new Intent(this, LiveLocation.class), PendingIntent.FLAG_IMMUTABLE);
+                Screen.SHARE_LOCATION.intent(this), PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stop = PendingIntent.getService(this, 0,
                 new Intent(this, LocationTrackingService.class).setAction(ACTION_STOP),
                 PendingIntent.FLAG_IMMUTABLE);
+        Context texts = ContextCompat.getContextForLanguage(this);
         return new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle("Live Location Sharing")
-                .setContentText("Sharing your location with emergency contacts")
+                .setContentTitle(texts.getString(R.string.share_on))
+                .setContentText(texts.getString(R.string.share_notification))
                 .setSmallIcon(R.drawable.ic_location)
                 .setContentIntent(open)
-                .addAction(R.drawable.ic_stop_24, "Stop Sharing", stop)
+                .addAction(R.drawable.ic_stop_24, texts.getString(R.string.share_stop), stop)
                 .setOngoing(true)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .build();
@@ -148,9 +153,8 @@ public class LocationTrackingService extends Service implements LiveLocationSess
 
     private void createNotificationChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
-        NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "Location Tracking",
-                NotificationManager.IMPORTANCE_HIGH);
-        channel.setDescription("Keeps location tracking active in background");
-        getSystemService(NotificationManager.class).createNotificationChannel(channel);
+        String name = ContextCompat.getContextForLanguage(this).getString(R.string.share_channel);
+        getSystemService(NotificationManager.class).createNotificationChannel(
+                new NotificationChannel(CHANNEL_ID, name, NotificationManager.IMPORTANCE_HIGH));
     }
 }

@@ -20,17 +20,15 @@
             android:id="@+id/tv_setup_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textColor="@color/text_primary"
-            android:textSize="16sp"
-            android:textStyle="bold"
+            android:textAppearance="?attr/textAppearanceTitleMedium"
             tools:text="@string/setup_sms" />
 
         <TextView
             android:id="@+id/tv_setup_importance"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textColor="@color/brand"
-            android:textSize="12sp"
+            android:textAppearance="?attr/textAppearanceLabelMedium"
+            android:textColor="?attr/colorPrimary"
             tools:text="@string/setup_needed" />
 
         <TextView
@@ -38,28 +36,24 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:textColor="@color/text_secondary"
-            android:textSize="14sp"
+            android:textAppearance="?attr/textAppearanceBodyMedium"
+            android:textColor="?attr/colorOnSurfaceVariant"
             tools:text="@string/setup_sms_why" />
     </LinearLayout>
 
-    <com.google.android.material.button.MaterialButton
+    <Button
         android:id="@+id/btn_setup_allow"
-        style="@style/Widget.Material3.Button"
+        style="@style/Widget.App.Button.Small"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:minHeight="48dp"
-        android:text="@string/setup_allow"
-        android:textColor="@color/white"
-        app:backgroundTint="@color/brand" />
+        android:text="@string/allow" />
 
     <TextView
         android:id="@+id/tv_setup_allowed"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="@string/setup_allowed"
-        android:textColor="@color/green"
-        android:textSize="14sp"
-        android:textStyle="bold"
+        android:textAppearance="?attr/textAppearanceLabelLarge"
+        android:textColor="@color/ok"
         android:visibility="gone" />
 </LinearLayout>

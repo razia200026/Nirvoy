@@ -22,8 +22,24 @@ public class SosEngineTest {
     private static final long MINUTE = 60 * SECOND;
     private static final String LINK = "https://example.test/track?id=abc";
 
+    private static final SosEngine.Texts TEXTS = new SosEngine.Texts() {
+        @Override
+        public String alert(SosProfile profile, SosLocation at, long now, int battery, String link) {
+            return "ALERT " + profile.message + position(at) + " battery=" + battery + " link=" + link;
+        }
+
+        @Override
+        public String update(SosProfile profile, SosLocation at, long now, String link) {
+            return "UPDATE" + position(at) + " link=" + link;
+        }
+
+        private String position(SosLocation at) {
+            return at == null ? " nowhere" : " at " + at.latitude + "," + at.longitude + "~" + at.accuracyMeters;
+        }
+    };
+
     private final FakePhone phone = new FakePhone();
-    private final SosEngine engine = new SosEngine(phone);
+    private final SosEngine engine = new SosEngine(phone, TEXTS);
 
     // --- countdown ---
 
@@ -40,7 +56,7 @@ public class SosEngineTest {
         phone.advance(SECOND);
         assertEquals(Phase.ACTIVE, engine.phase());
         assertEquals(Arrays.asList("+8801", "+8802"), phone.phones());
-        assertTrue(phone.sms.get(0).text.startsWith("EMERGENCY from Munna: Save me"));
+        assertTrue(phone.sms.get(0).text.startsWith("ALERT Save me"));
     }
 
     @Test
@@ -61,7 +77,7 @@ public class SosEngineTest {
         engine.sendNow();
         assertEquals(2, phone.sms.size());
         phone.advance(MINUTE);
-        assertEquals(1, phone.count("+8801", "EMERGENCY"));
+        assertEquals(1, phone.count("+8801", "ALERT"));
     }
 
     @Test
@@ -95,15 +111,15 @@ public class SosEngineTest {
     public void alertDoesNotWaitForInternetOrPosition() {
         engine.trigger(SosTrigger.BUTTON, profile(0));
         assertEquals(2, phone.sms.size());
-        assertTrue(phone.sms.get(0).text.contains("Location not found yet."));
-        assertTrue(phone.sms.get(0).text.contains("Battery 45%"));
+        assertTrue(phone.sms.get(0).text.contains("nowhere"));
+        assertTrue(phone.sms.get(0).text.contains("battery=45"));
     }
 
     @Test
     public void positionKnownBeforeTheSosGoesIntoTheFirstAlert() {
         engine.onLocation(at(23.81032, 90.41253, 20));
         engine.trigger(SosTrigger.BUTTON, profile(0));
-        assertTrue(phone.sms.get(0).text.contains("https://maps.google.com/?q=23.81032,90.41253"));
+        assertTrue(phone.sms.get(0).text.contains("at 23.81032,90.41253"));
     }
 
     @Test
@@ -112,14 +128,14 @@ public class SosEngineTest {
         phone.advance(3 * SECOND);
         engine.onLocation(at(23.5, 90.5, 15));
         phone.advance(7 * SECOND);
-        assertTrue(phone.sms.get(0).text.contains("?q=23.50000,90.50000"));
+        assertTrue(phone.sms.get(0).text.contains("at 23.5,90.5"));
     }
 
     @Test
     public void indoorPositionIsSentWithItsAccuracyInsteadOfBeingDropped() {
         engine.onLocation(at(23.5, 90.5, 800));
         engine.trigger(SosTrigger.BUTTON, profile(0));
-        assertTrue(phone.sms.get(0).text.contains("within 800 m"));
+        assertTrue(phone.sms.get(0).text.contains("~800.0"));
     }
 
     // --- follow-ups ---
@@ -148,7 +164,7 @@ public class SosEngineTest {
         engine.onLiveLinkReady(LINK);
         String followUp = phone.sms.get(2).text;
         assertTrue(followUp.contains(LINK));
-        assertTrue(followUp.contains("?q=23.50000,90.50000"));
+        assertTrue(followUp.contains("at 23.5,90.5"));
         phone.confirmAll();
         assertEquals(4, phone.sms.size());
     }
@@ -159,7 +175,7 @@ public class SosEngineTest {
         phone.confirmAll();
         engine.onLocation(at(23.5, 90.5, 15));
         phone.advance(16 * SECOND);
-        assertEquals(1, phone.count("+8801", "?q=23.50000,90.50000"));
+        assertEquals(1, phone.count("+8801", "at 23.5,90.5"));
         assertEquals(LiveLink.CONNECTING, phone.state.liveLink);
     }
 
@@ -174,7 +190,7 @@ public class SosEngineTest {
         assertEquals("has barely moved", 2, phone.sms.size());
 
         engine.onLocation(at(23.52, 90.52, 15));
-        assertEquals(1, phone.count("+8801", "?q=23.52000,90.52000"));
+        assertEquals(1, phone.count("+8801", "at 23.52,90.52"));
         phone.confirmAll();
 
         phone.advance(MINUTE);
@@ -197,7 +213,7 @@ public class SosEngineTest {
         // The internet drops: nothing reaches the live page any more, so SMS takes over.
         phone.advance(6 * MINUTE);
         engine.onLocation(at(23.70, 90.70, 15));
-        assertEquals(1, phone.count("+8801", "?q=23.70000,90.70000"));
+        assertEquals(1, phone.count("+8801", "at 23.7,90.7"));
     }
 
     @Test
@@ -210,7 +226,7 @@ public class SosEngineTest {
             engine.onLocation(at(23.0 + i * 0.1, 90.0, 15));
             phone.confirmAll();
         }
-        assertEquals(1 + SosEngine.MAX_LOCATION_UPDATES, phone.count("+8801", "maps.google.com"));
+        assertEquals(1 + SosEngine.MAX_LOCATION_UPDATES, phone.count("+8801", " at "));
     }
 
     // --- failures ---
@@ -222,15 +238,15 @@ public class SosEngineTest {
         assertEquals(Delivery.RETRYING, phone.state.people.get(0).delivery);
 
         phone.advance(10 * SECOND);
-        assertEquals(2, phone.count("+8801", "EMERGENCY"));
+        assertEquals(2, phone.count("+8801", "ALERT"));
         phone.failAll();
         phone.advance(30 * SECOND);
-        assertEquals(3, phone.count("+8801", "EMERGENCY"));
+        assertEquals(3, phone.count("+8801", "ALERT"));
         phone.confirmAll();
         assertEquals(Delivery.SENT, phone.state.people.get(0).delivery);
 
         phone.advance(30 * MINUTE);
-        assertEquals(3, phone.count("+8801", "EMERGENCY"));
+        assertEquals(3, phone.count("+8801", "ALERT"));
     }
 
     @Test
@@ -249,11 +265,11 @@ public class SosEngineTest {
         phone.hasService = false;
         phone.failAll();
         phone.advance(3 * MINUTE);
-        assertEquals("no attempts are wasted", 1, phone.count("+8801", "EMERGENCY"));
+        assertEquals("no attempts are wasted", 1, phone.count("+8801", "ALERT"));
 
         phone.hasService = true;
         phone.advance(10 * SECOND);
-        assertEquals(2, phone.count("+8801", "EMERGENCY"));
+        assertEquals(2, phone.count("+8801", "ALERT"));
     }
 
     @Test
@@ -262,7 +278,7 @@ public class SosEngineTest {
         phone.hasService = false;
         phone.failAll();
         phone.advance(6 * MINUTE);
-        assertEquals(2, phone.count("+8801", "EMERGENCY"));
+        assertEquals(2, phone.count("+8801", "ALERT"));
     }
 
     @Test
@@ -283,18 +299,18 @@ public class SosEngineTest {
         phone.refuseAll();
         assertTrue(phone.state.needsSmsPermission());
         phone.advance(30 * MINUTE);
-        assertEquals("pointless to retry", 1, phone.count("+8801", "EMERGENCY"));
+        assertEquals("pointless to retry", 1, phone.count("+8801", "ALERT"));
 
         engine.retryNow();
         assertFalse(phone.state.needsSmsPermission());
-        assertEquals(2, phone.count("+8801", "EMERGENCY"));
+        assertEquals(2, phone.count("+8801", "ALERT"));
     }
 
     @Test
     public void messageWithoutAnyResultCountsAsFailed() {
         engine.trigger(SosTrigger.BUTTON, profile(0));
         phone.advance(SosEngine.SEND_TIMEOUT_MS + 10 * SECOND);
-        assertEquals(2, phone.count("+8801", "EMERGENCY"));
+        assertEquals(2, phone.count("+8801", "ALERT"));
     }
 
     @Test
@@ -304,7 +320,7 @@ public class SosEngineTest {
         assertEquals(Delivery.RETRYING, phone.state.people.get(0).delivery);
         phone.confirmAll();
         phone.advance(5 * MINUTE);
-        assertEquals(1, phone.count("+8801", "EMERGENCY"));
+        assertEquals(1, phone.count("+8801", "ALERT"));
         assertEquals(Delivery.SENT, phone.state.people.get(0).delivery);
     }
 
@@ -338,7 +354,6 @@ public class SosEngineTest {
         engine.onLiveLinkReady(LINK);
         assertEquals(Phase.ACTIVE, engine.phase());
         assertTrue(phone.state.shareText.contains(LINK));
-        assertTrue(phone.state.shareText.contains(SosProfile.DEFAULT_MESSAGE));
     }
 
     // --- after Android killed the app ---
@@ -356,7 +371,7 @@ public class SosEngineTest {
 
         FakePhone restarted = new FakePhone();
         restarted.now = phone.now + 2 * SECOND;
-        SosEngine second = new SosEngine(restarted);
+        SosEngine second = new SosEngine(restarted, TEXTS);
         second.resume(saved);
         assertEquals(Phase.COUNTDOWN, second.phase());
         assertEquals(4, restarted.state.secondsLeft);
@@ -370,7 +385,7 @@ public class SosEngineTest {
         SosEngine.Saved saved = engine.save();
         FakePhone restarted = new FakePhone();
         restarted.now = phone.now + 20 * SECOND;
-        new SosEngine(restarted).resume(saved);
+        new SosEngine(restarted, TEXTS).resume(saved);
         assertEquals(2, restarted.sms.size());
     }
 
@@ -383,7 +398,7 @@ public class SosEngineTest {
 
         FakePhone restarted = new FakePhone();
         restarted.now = phone.now + 5 * SECOND;
-        new SosEngine(restarted).resume(saved);
+        new SosEngine(restarted, TEXTS).resume(saved);
         assertEquals(Arrays.asList("+8802"), restarted.phones());
         assertEquals("re-opens the same live link", 1, restarted.liveLinkRequests);
     }

@@ -1,184 +1,144 @@
 package com.example.safetyapp;
 
-import android.annotation.SuppressLint;
 import android.content.Intent;
-import android.graphics.LinearGradient;
-import android.graphics.Shader;
 import android.os.Bundle;
-import android.text.TextPaint;
-import android.text.TextUtils;
-import android.text.method.HideReturnsTransformationMethod;
-import android.text.method.PasswordTransformationMethod;
 import android.util.Log;
 import android.view.View;
-import android.widget.EditText;
-import android.widget.ImageView;
-import android.widget.ProgressBar;
-import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.EdgeToEdge;
+import androidx.activity.result.ActivityResult;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.app.AppCompatDelegate;
+import androidx.core.os.LocaleListCompat;
 
-import com.google.android.gms.auth.api.signin.*;
+import com.example.safetyapp.ui.Insets;
+import com.google.android.gms.auth.api.signin.GoogleSignIn;
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
 import com.google.android.gms.common.api.ApiException;
-import com.google.android.gms.tasks.Task;
-import com.google.firebase.auth.*;
-import com.google.firebase.FirebaseNetworkException;
+import com.google.android.gms.common.api.CommonStatusCodes;
+import com.google.android.gms.auth.api.signin.GoogleSignInStatusCodes;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.textfield.TextInputLayout;
+import com.google.firebase.auth.AdditionalUserInfo;
+import com.google.firebase.auth.AuthResult;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.auth.GoogleAuthProvider;
 
 public class LoginActivity extends AppCompatActivity {
 
-    private static final int RC_SIGN_IN = 1001;
     private static final String TAG = "LoginActivity";
 
-    private EditText etEmail, etPassword;
-    private ProgressBar progressBar;
-    private FirebaseAuth mAuth;
-    private GoogleSignInClient mGoogleSignInClient;
-    private boolean isPasswordVisible = false;
+    private final ActivityResultLauncher<Intent> google = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(), this::onGoogleAnswer);
 
-    @SuppressLint("MissingInflatedId")
+    private TextInputLayout email;
+    private TextInputLayout password;
+    private View progress;
+    private View logIn;
+    private View logInWithGoogle;
+
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
+    protected void onCreate(@Nullable Bundle savedInstanceState) {
+        EdgeToEdge.enable(this);
         super.onCreate(savedInstanceState);
-
+        if (FirebaseAuth.getInstance().getCurrentUser() != null) {
+            openHome();
+            return;
+        }
         setContentView(R.layout.activity_login);
+        Insets.pad(findViewById(R.id.login_root));
+        email = findViewById(R.id.field_email);
+        password = findViewById(R.id.field_password);
+        progress = findViewById(R.id.progress);
+        logIn = findViewById(R.id.btn_log_in);
+        logInWithGoogle = findViewById(R.id.btn_google);
+        logIn.setOnClickListener(v -> logIn());
+        logInWithGoogle.setOnClickListener(v -> logInWithGoogle());
+        findViewById(R.id.btn_sign_up).setOnClickListener(v -> startActivity(new Intent(this, SignupActivity.class)));
+        findViewById(R.id.btn_forgot).setOnClickListener(v -> startActivity(new Intent(this, ResetPasswordActivity.class)));
+        setUpLanguageButton();
+    }
 
-        // Apply gradient to welcome text
-        TextView welcomeText = findViewById(R.id.welcomeText);
-        TextPaint paint = welcomeText.getPaint();
-        float width = paint.measureText(welcomeText.getText().toString());
+    /** Offers the other language, in that language, for people who cannot read this one. */
+    private void setUpLanguageButton() {
+        boolean isBangla = getResources().getConfiguration().getLocales().get(0).getLanguage().equals("bn");
+        MaterialButton button = findViewById(R.id.btn_language);
+        button.setText(isBangla ? R.string.language_english : R.string.language_bangla);
+        button.setOnClickListener(v -> AppCompatDelegate.setApplicationLocales(
+                LocaleListCompat.forLanguageTags(isBangla ? "en" : "bn")));
+    }
 
-        Shader textShader = new LinearGradient(0, 0, width, welcomeText.getTextSize(),
-                new int[]{
-                    0xFF667eea,
-                    0xFF764ba2,
-                    0xFFf093fb
-                }, null, Shader.TileMode.CLAMP);
-        welcomeText.getPaint().setShader(textShader);
+    private void logIn() {
+        String address = email.getEditText().getText().toString().trim();
+        String secret = password.getEditText().getText().toString();
+        email.setError(address.isEmpty() ? getString(R.string.needs_email) : null);
+        password.setError(secret.isEmpty() ? getString(R.string.needs_password) : null);
+        if (address.isEmpty() || secret.isEmpty()) return;
 
-        // Firebase Auth
-        mAuth = FirebaseAuth.getInstance();
+        showBusy(true);
+        FirebaseAuth.getInstance().signInWithEmailAndPassword(address, secret)
+                .addOnSuccessListener(this, result -> openHome())
+                .addOnFailureListener(this, e -> {
+                    if (AuthErrors.isWrongPassword(e)) {
+                        showBusy(false);
+                        password.setError(getString(R.string.auth_wrong));
+                    } else {
+                        showFailure(e);
+                    }
+                });
+    }
 
-        // UI
-        etEmail = findViewById(R.id.inputEmail);
-        etPassword = findViewById(R.id.inputPassword);
-        progressBar = findViewById(R.id.progress_bar);
-
-        // Password visibility toggle
-        ImageView togglePasswordVisibility = findViewById(R.id.togglePasswordVisibility);
-        togglePasswordVisibility.setOnClickListener(v -> {
-            if (isPasswordVisible) {
-                // Hide password
-                etPassword.setTransformationMethod(PasswordTransformationMethod.getInstance());
-                togglePasswordVisibility.setImageResource(R.drawable.ic_eye_closed);
-                isPasswordVisible = false;
-            } else {
-                // Show password
-                etPassword.setTransformationMethod(HideReturnsTransformationMethod.getInstance());
-                togglePasswordVisibility.setImageResource(R.drawable.ic_eye_open);
-                isPasswordVisible = true;
-            }
-            // Move cursor to end of text
-            etPassword.setSelection(etPassword.getText().length());
-        });
-
-        // Google Sign-In
-        GoogleSignInOptions gso = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+    private void logInWithGoogle() {
+        GoogleSignInOptions options = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
                 .requestIdToken(getString(R.string.default_web_client_id))
                 .requestEmail()
                 .build();
-        mGoogleSignInClient = GoogleSignIn.getClient(this, gso);
-
-        // Buttons
-        findViewById(R.id.btnLogin).setOnClickListener(v -> attemptLogin());
-        findViewById(R.id.btnNewAccount).setOnClickListener(v -> startActivity(new Intent(this, SignupActivity.class)));
-        findViewById(R.id.googleSignInBtn).setOnClickListener(v -> signInWithGoogle());
-        findViewById(R.id.forgetPassword).setOnClickListener(v -> startActivity(new Intent(this, ResetPasswordActivity.class)));
+        google.launch(GoogleSignIn.getClient(this, options).getSignInIntent());
     }
 
-    private void attemptLogin() {
-        String email = etEmail.getText().toString().trim();
-        String password = etPassword.getText().toString().trim();
-
-        if (TextUtils.isEmpty(email)) {
-            etEmail.setError("Email is required");
-            etEmail.requestFocus();
-            return;
+    private void onGoogleAnswer(ActivityResult answer) {
+        try {
+            String token = GoogleSignIn.getSignedInAccountFromIntent(answer.getData())
+                    .getResult(ApiException.class).getIdToken();
+            showBusy(true);
+            FirebaseAuth.getInstance().signInWithCredential(GoogleAuthProvider.getCredential(token, null))
+                    .addOnSuccessListener(this, this::onGoogleLogIn)
+                    .addOnFailureListener(this, this::showFailure);
+        } catch (ApiException e) {
+            boolean isCancelled = e.getStatusCode() == GoogleSignInStatusCodes.SIGN_IN_CANCELLED
+                    || e.getStatusCode() == CommonStatusCodes.CANCELED;
+            if (!isCancelled) showFailure(e);
         }
+    }
 
-        if (TextUtils.isEmpty(password)) {
-            etPassword.setError("Password is required");
-            etPassword.requestFocus();
-            return;
+    private void onGoogleLogIn(AuthResult result) {
+        FirebaseUser user = result.getUser();
+        AdditionalUserInfo info = result.getAdditionalUserInfo();
+        if (user != null && info != null && info.isNewUser()) {
+            UserProfile.create(user, user.getDisplayName(), null);
         }
-
-        progressBar.setVisibility(View.VISIBLE);
-        mAuth.signInWithEmailAndPassword(email, password)
-                .addOnCompleteListener(task -> {
-                    progressBar.setVisibility(View.GONE);
-                    if (task.isSuccessful()) {
-                        Toast.makeText(this, "Login successful!", Toast.LENGTH_SHORT).show();
-                        navigateToMain();
-                    } else {
-                        Exception e = task.getException();
-                        Toast.makeText(this, "Login failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                        e.printStackTrace();
-                    }
-                });
+        openHome();
     }
 
-    private void signInWithGoogle() {
-        Intent signInIntent = mGoogleSignInClient.getSignInIntent();
-        startActivityForResult(signInIntent, RC_SIGN_IN);
+    private void showFailure(Exception e) {
+        Log.w(TAG, "Login failed", e);
+        showBusy(false);
+        Toast.makeText(this, AuthErrors.textOf(this, e, R.string.login_failed), Toast.LENGTH_LONG).show();
     }
 
-    private void firebaseAuthWithGoogle(GoogleSignInAccount account) {
-        AuthCredential credential = GoogleAuthProvider.getCredential(account.getIdToken(), null);
-        mAuth.signInWithCredential(credential)
-                .addOnCompleteListener(this, task -> {
-                    if (task.isSuccessful()) {
-                        FirebaseUser user = mAuth.getCurrentUser();
-                        AdditionalUserInfo info = task.getResult().getAdditionalUserInfo();
-                        if (info != null && info.isNewUser()) UserProfile.create(user, user.getDisplayName(), null);
-                        Toast.makeText(this, "Signed in as: " + user.getEmail(), Toast.LENGTH_SHORT).show();
-                        navigateToMain();
-                    } else {
-                        Exception e = task.getException();
-                        Toast.makeText(this, "Google authentication failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                        e.printStackTrace();
-                    }
-                });
+    private void showBusy(boolean isBusy) {
+        progress.setVisibility(isBusy ? View.VISIBLE : View.GONE);
+        logIn.setEnabled(!isBusy);
+        logInWithGoogle.setEnabled(!isBusy);
     }
 
-    private void navigateToMain() {
+    private void openHome() {
         startActivity(new Intent(this, MainActivity.class));
         finish();
-    }
-
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-
-        // Google sign-in
-        if (requestCode == RC_SIGN_IN) {
-            Task<GoogleSignInAccount> task = GoogleSignIn.getSignedInAccountFromIntent(data);
-            try {
-                GoogleSignInAccount account = task.getResult(ApiException.class);
-                firebaseAuthWithGoogle(account);
-            } catch (ApiException e) {
-                Toast.makeText(this, "Google Sign-in failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                e.printStackTrace();
-            }
-        }
-    }
-
-    @Override
-    protected void onStart() {
-        super.onStart();
-        if (mAuth.getCurrentUser() != null) {
-            navigateToMain();
-        }
     }
 }

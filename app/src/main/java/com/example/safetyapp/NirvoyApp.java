@@ -1,6 +1,9 @@
 package com.example.safetyapp;
 
 import android.app.Application;
+import android.content.Context;
+
+import androidx.appcompat.app.AppCompatDelegate;
 
 import com.example.safetyapp.sos.Notifications;
 import com.example.safetyapp.sos.SosService;
@@ -10,9 +13,12 @@ import com.google.firebase.database.FirebaseDatabase;
 
 public class NirvoyApp extends Application {
 
+    private static final String SETTING_NIGHT = "night_mode";
+
     @Override
     public void onCreate() {
         super.onCreate();
+        AppCompatDelegate.setDefaultNightMode(nightMode(this));
         // Keeps changes made without internet, such as a new contact, until they reach the server.
         FirebaseDatabase.getInstance().setPersistenceEnabled(true);
         Notifications.createChannels(this);
@@ -20,11 +26,26 @@ public class NirvoyApp extends Application {
         deleteFile("enrolled_voice.wav");
         deleteFile("user_embedding.dat");
         FirebaseAuth.getInstance().addAuthStateListener(auth -> {
-            if (auth.getCurrentUser() == null) {
-                SosStore.get(this).clear();
-                SosService.refresh(this);
-                LocationTrackingService.stop(this);
-            }
+            if (auth.getCurrentUser() == null) forgetUser(this);
         });
+    }
+
+    /** Nothing may keep running for an account that is no longer signed in. */
+    static void forgetUser(Context context) {
+        SosStore.get(context).clear();
+        SosService.refresh(context);
+        LocationTrackingService.stop(context);
+        VoiceDetectionService.turnOff(context);
+    }
+
+    /** One of the MODE_NIGHT values of AppCompatDelegate. */
+    public static int nightMode(Context context) {
+        return context.getSharedPreferences(SosService.SETTINGS, MODE_PRIVATE)
+                .getInt(SETTING_NIGHT, AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
+    }
+
+    public static void setNightMode(Context context, int mode) {
+        context.getSharedPreferences(SosService.SETTINGS, MODE_PRIVATE).edit().putInt(SETTING_NIGHT, mode).apply();
+        AppCompatDelegate.setDefaultNightMode(mode);
     }
 }

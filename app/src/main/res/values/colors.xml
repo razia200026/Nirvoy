@@ -1,40 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Basic colors -->
-    <color name="black">#FF000000</color>
-    <color name="white">#FFFFFFFF</color>
-    <color name="colorPrimaryDark">#22177A</color>
-    <color name="red">#FFD32F2F</color>
-    <color name="gray">#FF9E9E9E</color>
-    <color name="Deep_Navy">#052659</color>
-    <color name="Light_Sky_Blue">#C1E8FF</color>
-    <color name="soft_blue">#042752</color>
-    <color name="Muted_Teal">#548383</color>
-    <color name="blue">#2196F3</color>
-    <color name="blue_light">#BBDEFB</color>
+<resources>
+    <!-- Every colour of the app. values-night has the same names for dark mode. -->
+    <color name="primary">#5245A1</color>
+    <color name="on_primary">#FFFFFF</color>
+    <color name="primary_container">#E5DEFF</color>
+    <color name="on_primary_container">#3B2E88</color>
+    <color name="secondary">#5F5C71</color>
+    <color name="on_secondary">#FFFFFF</color>
+    <color name="secondary_container">#E5DFF9</color>
+    <color name="on_secondary_container">#474459</color>
+    <color name="surface">#FDF8FF</color>
+    <color name="on_surface">#1C1B20</color>
+    <color name="surface_variant">#E5E0EC</color>
+    <color name="on_surface_variant">#48454F</color>
+    <color name="surface_container_lowest">#FFFFFF</color>
+    <color name="surface_container_low">#F7F2FA</color>
+    <color name="surface_container">#F1ECF4</color>
+    <color name="surface_container_high">#EBE6EE</color>
+    <color name="surface_container_highest">#E5E1E9</color>
+    <color name="outline">#78767F</color>
+    <color name="outline_variant">#C9C5D0</color>
+    <color name="error">#BA1A1A</color>
+    <color name="on_error">#FFFFFF</color>
+    <color name="error_container">#FFDAD6</color>
+    <color name="on_error_container">#93000A</color>
+    <color name="inverse_surface">#313036</color>
+    <color name="inverse_on_surface">#F4EFF7</color>
+    <color name="inverse_primary">#C8BFFF</color>
+    <color name="ok">#1B6D24</color>
+    <color name="ok_container">#D9F2D9</color>
+    <color name="on_ok_container">#0F3816</color>
+    <color name="warn">#855300</color>
+    <color name="warn_container">#FFE7C7</color>
+    <color name="on_warn_container">#442B00</color>
 
-    <color name="blue_icon">#1623EE</color>
-
-    <!-- Professional Safety App Colors -->
-    <color name="primary_gradient_start">#1E3A8A</color>
-    <color name="primary_gradient_end">#0F172A</color>
-    <color name="accent_purple">#8B5CF6</color>
-    <color name="accent_red">#EF4444</color>
-    <color name="accent_amber">#F59E0B</color>
-    <color name="accent_blue">#3B82F6</color>
-    <color name="accent_emerald">#10B981</color>
-    <color name="accent_teal">#14B8A6</color>
-    <color name="sos_red">#DC2626</color>
+    <!-- Only for the SOS itself, so that red always means emergency. The same in dark mode. -->
+    <color name="sos">#C62828</color>
     <color name="sos_background">#B71C1C</color>
-    <color name="brand">#5245A1</color>
-    <color name="card_background">#FFFFFF</color>
-    <color name="text_primary">#1F2937</color>
-    <color name="text_secondary">#6B7280</color>
-    <color name="background_light">#F9FAFB</color>
+    <color name="on_sos">#FFFFFF</color>
 
-    <!-- Optional: Shades for consistency -->
-    <color name="green">#347433</color>
-    <color name="red_light">#FFE57373</color>
-    <color name="colorRed">#C11515</color>
-    <color name="Teal_200">#03DAC5</color>
+    <color name="logo_navy">#052659</color>
 </resources>

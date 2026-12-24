@@ -44,6 +44,15 @@ public final class SosEngine {
         void onChanged(SosState state);
     }
 
+    /** Writes the messages, in the user's language. */
+    public interface Texts {
+        /** The first message. Location and live link may be null, battery may be -1. */
+        String alert(SosProfile profile, SosLocation location, long now, int batteryPercent, String liveUrl);
+
+        /** A follow-up with the live link, a new position, or both. */
+        String update(SosProfile profile, SosLocation location, long now, String liveUrl);
+    }
+
     /** What must survive if Android kills the app in the middle of an SOS. */
     public static final class Saved {
         final long id;
@@ -117,6 +126,7 @@ public final class SosEngine {
     static final int MAX_LOCATION_UPDATES = 12;
 
     private final Host host;
+    private final Texts texts;
     private final List<Recipient> recipients = new ArrayList<>();
     private final Map<Integer, Outgoing> outgoing = new HashMap<>();
     private final Runnable tick = this::onTick;
@@ -135,8 +145,9 @@ public final class SosEngine {
     private long livePositionAt;
     private int lastToken;
 
-    public SosEngine(Host host) {
+    public SosEngine(Host host, Texts texts) {
         this.host = host;
+        this.texts = texts;
     }
 
     public Phase phase() {
@@ -282,8 +293,7 @@ public final class SosEngine {
         for (Recipient r : recipients) {
             people.add(new SosState.Person(r.contact.getName(), deliveryOf(r)));
         }
-        String shareText = SosMessage.alert(profile.userName, profile.message, location,
-                host.now(), host.batteryPercent(), liveUrl);
+        String shareText = texts.alert(profile, location, host.now(), host.batteryPercent(), liveUrl);
         return new SosState(id, phase, trigger, secondsLeft, people, location, liveLink, shareText);
     }
 
@@ -350,18 +360,16 @@ public final class SosEngine {
     private void pump(Recipient r) {
         if (phase != Phase.ACTIVE || r.inFlight != null || r.timer != null || r.noPermission) return;
         long now = host.now();
-        boolean isFresh = location != null && now - location.timeMs <= SosMessage.FRESH_MS;
+        boolean isFresh = location != null && location.isFresh(now);
         boolean sendLink = liveUrl != null && !r.hasLiveLink;
         if (!r.alerted) {
-            String text = SosMessage.alert(profile.userName, profile.message, location, now,
-                    host.batteryPercent(), liveUrl);
+            String text = texts.alert(profile, location, now, host.batteryPercent(), liveUrl);
             send(r, text, new Outgoing(++lastToken, r, true, isFresh ? location : null, sendLink));
             return;
         }
         boolean sendLocation = isFresh && wantsLocation(r, now);
         if (!sendLink && !sendLocation) return;
-        String text = SosMessage.update(profile.userName, sendLocation ? location : null, now,
-                sendLink ? liveUrl : null);
+        String text = texts.update(profile, sendLocation ? location : null, now, sendLink ? liveUrl : null);
         send(r, text, new Outgoing(++lastToken, r, false, sendLocation ? location : null, sendLink));
     }
 

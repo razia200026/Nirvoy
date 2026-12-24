@@ -1,194 +1,65 @@
 package com.example.safetyapp;
 
-import android.graphics.LinearGradient;
-import android.graphics.Shader;
 import android.os.Bundle;
-import android.text.TextPaint;
-import android.text.TextUtils;
 import android.util.Log;
 import android.view.View;
-import android.widget.EditText;
-import android.widget.ProgressBar;
 import android.widget.Toast;
 
-import androidx.appcompat.app.AlertDialog;
+import androidx.activity.EdgeToEdge;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.example.safetyapp.ui.Insets;
+import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.textfield.TextInputLayout;
 import com.google.firebase.auth.FirebaseAuth;
-import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
-import com.google.firebase.auth.FirebaseAuthInvalidUserException;
-import com.google.firebase.FirebaseNetworkException;
 
 public class ResetPasswordActivity extends AppCompatActivity {
 
     private static final String TAG = "ResetPasswordActivity";
 
-    private EditText etEmail;
-    private ProgressBar progressBar;
-    private FirebaseAuth mAuth;
+    private TextInputLayout email;
+    private View send;
+    private View progress;
 
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
+    protected void onCreate(@Nullable Bundle savedInstanceState) {
+        EdgeToEdge.enable(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_reset_password);
-
-        // Apply gradient to title text
-        android.widget.TextView titleText = findViewById(R.id.titleText);
-        TextPaint paint = titleText.getPaint();
-        float width = paint.measureText(titleText.getText().toString());
-
-        Shader textShader = new LinearGradient(0, 0, width, titleText.getTextSize(),
-                new int[]{
-                        0xFF667eea,
-                        0xFF764ba2,
-                        0xFFf093fb
-                }, null, Shader.TileMode.CLAMP);
-        titleText.getPaint().setShader(textShader);
-
-        // Initialize Firebase Auth
-        mAuth = FirebaseAuth.getInstance();
-
-        // Initialize views
-        etEmail = findViewById(R.id.inputEmail);
-        progressBar = findViewById(R.id.progress_bar);
-
-        // Back button
-        findViewById(R.id.btnBack).setOnClickListener(v -> finish());
-
-        // Send reset link button
-        findViewById(R.id.btnSendResetLink).setOnClickListener(v -> sendResetEmail());
-
-        // Back to login button
-        findViewById(R.id.btnBackToLogin).setOnClickListener(v -> finish());
+        Insets.pad(findViewById(R.id.reset_root));
+        ((MaterialToolbar) findViewById(R.id.toolbar)).setNavigationOnClickListener(v -> finish());
+        email = findViewById(R.id.field_email);
+        send = findViewById(R.id.btn_send_link);
+        progress = findViewById(R.id.progress);
+        send.setOnClickListener(v -> sendLink());
     }
 
-    private void sendResetEmail() {
-        String email = etEmail.getText().toString().trim();
+    private void sendLink() {
+        String address = email.getEditText().getText().toString().trim();
+        email.setError(address.isEmpty() ? getString(R.string.needs_email) : null);
+        if (address.isEmpty()) return;
 
-        // Validate email
-        if (TextUtils.isEmpty(email)) {
-            etEmail.setError("Email is required");
-            etEmail.requestFocus();
-            return;
-        }
-
-        // Check if email is valid format
-        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
-            etEmail.setError("Please enter a valid email address");
-            etEmail.requestFocus();
-            return;
-        }
-
-        // Show progress
-        progressBar.setVisibility(View.VISIBLE);
-        findViewById(R.id.btnSendResetLink).setEnabled(false);
-
-        Log.d(TAG, "===== PASSWORD RESET PROCESS STARTED =====");
-        Log.d(TAG, "Email entered: " + email);
-
-        // Send password reset email
-        mAuth.sendPasswordResetEmail(email)
-                .addOnSuccessListener(aVoid -> {
-                    progressBar.setVisibility(View.GONE);
-                    findViewById(R.id.btnSendResetLink).setEnabled(true);
-                    Log.d(TAG, "✓ Password reset email sent successfully!");
-                    Log.d(TAG, "===== PASSWORD RESET PROCESS COMPLETED =====");
-
-                    showSuccessDialog(email);
+        showBusy(true);
+        FirebaseAuth.getInstance().sendPasswordResetEmail(address)
+                .addOnSuccessListener(this, done -> {
+                    showBusy(false);
+                    new MaterialAlertDialogBuilder(this)
+                            .setMessage(getString(R.string.reset_sent, address))
+                            .setPositiveButton(R.string.ok, null)
+                            .setOnDismissListener(dialog -> finish())
+                            .show();
                 })
-                .addOnFailureListener(e -> {
-                    progressBar.setVisibility(View.GONE);
-                    findViewById(R.id.btnSendResetLink).setEnabled(true);
-                    Log.e(TAG, "✗ Failed to send reset email", e);
-                    Log.e(TAG, "Error type: " + e.getClass().getSimpleName());
-                    Log.e(TAG, "Error message: " + e.getMessage());
-                    Log.e(TAG, "===== PASSWORD RESET PROCESS FAILED =====");
-
-                    String errorMessage = "Failed to send reset email.";
-                    String troubleshooting = "";
-
-                    if (e instanceof FirebaseAuthInvalidUserException) {
-                        errorMessage = "Unable to send reset email.";
-                        troubleshooting = "\n\nPossible reasons:\n" +
-                                "• Account may not exist with this email\n" +
-                                "• Account may use Google Sign-In only\n" +
-                                "• Email spelling might be incorrect\n\n" +
-                                "Try:\n" +
-                                "• Sign in with Google if you used that\n" +
-                                "• Verify email address is correct\n" +
-                                "• Create new account if needed";
-                    } else if (e instanceof FirebaseAuthInvalidCredentialsException) {
-                        errorMessage = "Invalid email format.";
-                        troubleshooting = "\n\nPlease enter a valid email address.";
-                    } else if (e instanceof FirebaseNetworkException) {
-                        errorMessage = "Network error occurred.";
-                        troubleshooting = "\n\nPlease:\n• Check internet connection\n• Try again";
-                    } else if (e.getMessage() != null) {
-                        errorMessage = e.getMessage();
-                    }
-
-                    showErrorDialog("Error Sending Email", errorMessage + troubleshooting);
+                .addOnFailureListener(this, e -> {
+                    Log.w(TAG, "Reset link not sent", e);
+                    showBusy(false);
+                    Toast.makeText(this, AuthErrors.textOf(this, e, R.string.reset_failed), Toast.LENGTH_LONG).show();
                 });
     }
 
-    private void showSuccessDialog(String email) {
-        new AlertDialog.Builder(this)
-                .setTitle("✓ Reset Email Sent")
-                .setMessage("If an account exists with:\n" +
-                        email +
-                        "\n\nYou will receive a password reset link.\n\n" +
-                        "IMPORTANT:\n" +
-                        "• Check your inbox (1-5 minutes)\n" +
-                        "• Check spam/junk folder\n" +
-                        "• Look for email from Firebase\n" +
-                        "• Link expires in 1 hour\n\n" +
-                        "NOTE: Password reset only works for email/password accounts. " +
-                        "If you signed up with Google, please use Google Sign-In.")
-                .setPositiveButton("OK", (dialog, which) -> {
-                    // Clear email field
-                    etEmail.setText("");
-                    // Optionally go back to login
-                    finish();
-                })
-                .setNeutralButton("Troubleshoot", (dialog, which) -> showTroubleshootingGuide())
-                .setCancelable(false)
-                .show();
-    }
-
-    private void showErrorDialog(String title, String message) {
-        new AlertDialog.Builder(this)
-                .setTitle(title)
-                .setMessage(message)
-                .setPositiveButton("OK", null)
-                .show();
-    }
-
-    private void showTroubleshootingGuide() {
-        new AlertDialog.Builder(this)
-                .setTitle("Troubleshooting Guide")
-                .setMessage("If you're not receiving the reset email:\n\n" +
-                        "1. WAIT 5-10 MINUTES\n" +
-                        "   Email delivery can be delayed\n\n" +
-                        "2. CHECK SPAM/JUNK FOLDER\n" +
-                        "   Look for emails from:\n" +
-                        "   • noreply@firebase.com\n" +
-                        "   • Your app name\n\n" +
-                        "3. EMAIL PROVIDER ISSUES\n" +
-                        "   Some providers block Firebase:\n" +
-                        "   • Try different email (Gmail works best)\n" +
-                        "   • Check provider settings\n\n" +
-                        "4. VERIFY EMAIL ADDRESS\n" +
-                        "   • Must match registration email\n" +
-                        "   • Check for typos\n\n" +
-                        "5. GOOGLE SIGN-IN ACCOUNTS\n" +
-                        "   • Password reset doesn't work for Google accounts\n" +
-                        "   • Use 'Continue with Google' button instead\n\n" +
-                        "6. FIREWALL/SECURITY\n" +
-                        "   • Corporate/school email may block\n" +
-                        "   • Add Firebase to whitelist\n\n" +
-                        "7. TRY AGAIN LATER\n" +
-                        "   Firebase may have temporary delays")
-                .setPositiveButton("OK", null)
-                .show();
+    private void showBusy(boolean isBusy) {
+        send.setEnabled(!isBusy);
+        progress.setVisibility(isBusy ? View.VISIBLE : View.GONE);
     }
 }

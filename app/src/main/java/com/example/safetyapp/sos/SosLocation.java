@@ -4,6 +4,8 @@ package com.example.safetyapp.sos;
 public final class SosLocation {
 
     private static final double EARTH_RADIUS_METERS = 6371000;
+    /** An older fix is only the "last known" position. */
+    private static final long FRESH_MS = 2 * 60_000;
 
     public final double latitude;
     public final double longitude;
@@ -16,6 +18,10 @@ public final class SosLocation {
         this.longitude = longitude;
         this.accuracyMeters = accuracyMeters;
         this.timeMs = timeMs;
+    }
+
+    boolean isFresh(long now) {
+        return now - timeMs <= FRESH_MS;
     }
 
     double distanceTo(SosLocation other) {

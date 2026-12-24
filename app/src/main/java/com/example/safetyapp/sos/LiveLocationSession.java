@@ -1,5 +1,6 @@
 package com.example.safetyapp.sos;
 
+import android.content.Context;
 import android.util.Base64;
 import android.util.Log;
 
@@ -35,6 +36,8 @@ public final class LiveLocationSession {
 
     private final String shareId;
     private final String uid;
+    private final boolean isSos;
+    private final Context context;
     private final Listener listener;
     private final DatabaseReference ref;
     private SosLocation latest;
@@ -43,9 +46,11 @@ public final class LiveLocationSession {
     /** A late answer from the server must not reach whatever is running by then. */
     private boolean closed;
 
-    public LiveLocationSession(String shareId, String uid, Listener listener) {
+    public LiveLocationSession(Context context, String shareId, String uid, boolean isSos, Listener listener) {
+        this.context = context;
         this.shareId = shareId;
         this.uid = uid;
+        this.isSos = isSos;
         this.listener = listener;
         ref = FirebaseDatabase.getInstance().getReference(SESSIONS).child(shareId);
     }
@@ -67,6 +72,11 @@ public final class LiveLocationSession {
         session.put("userId", uid);
         session.put("startTime", ServerValue.TIMESTAMP);
         session.put("isActive", true);
+        session.put("isSos", isSos);
+        // For the page: these people already know both, they get the SMS from this number.
+        SosStore store = SosStore.get(context);
+        if (!store.userName().isEmpty()) session.put("name", store.userName());
+        if (!store.mobile().isEmpty()) session.put("phone", store.mobile());
         ref.setValue(session).addOnSuccessListener(done -> {
             if (closed) return;
             open = true;
@@ -88,6 +98,9 @@ public final class LiveLocationSession {
         position.put("longitude", location.longitude);
         position.put("accuracy", location.accuracyMeters);
         position.put("timestamp", location.timeMs);
+        position.put("publishedAt", ServerValue.TIMESTAMP); // Right even if this phone's clock is not.
+        int battery = Battery.percent(context);
+        if (battery >= 0) position.put("battery", battery);
         ref.child("currentLocation").setValue(position).addOnCompleteListener(task -> {
             writing = false;
             if (closed) return;

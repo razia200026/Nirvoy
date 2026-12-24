@@ -5,6 +5,8 @@ import android.app.NotificationManager;
 import android.content.Context;
 import android.os.Build;
 
+import androidx.core.content.ContextCompat;
+
 import com.example.safetyapp.R;
 
 /** Notification IDs and channels. Two services sharing an ID would overwrite each other's notification. */
@@ -25,14 +27,15 @@ public final class Notifications {
     public static void createChannels(Context context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager manager = context.getSystemService(NotificationManager.class);
+        Context texts = ContextCompat.getContextForLanguage(context);
 
         manager.createNotificationChannel(new NotificationChannel(CHANNEL_GUARD,
-                context.getString(R.string.channel_guard), NotificationManager.IMPORTANCE_LOW));
+                texts.getString(R.string.channel_guard), NotificationManager.IMPORTANCE_LOW));
 
         // High importance is what lets the SOS screen open over the lock screen. No sound: it may
         // not be safe to draw attention.
         NotificationChannel sos = new NotificationChannel(CHANNEL_SOS,
-                context.getString(R.string.channel_sos), NotificationManager.IMPORTANCE_HIGH);
+                texts.getString(R.string.sos), NotificationManager.IMPORTANCE_HIGH);
         sos.setSound(null, null);
         sos.enableVibration(false);
         sos.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);

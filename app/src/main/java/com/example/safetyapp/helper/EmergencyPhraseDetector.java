@@ -248,7 +248,7 @@ public class EmergencyPhraseDetector {
             }
 
             // Fallback: Check if text contains emergency keywords (backward compatibility)
-            String lowerText = text.toLowerCase();
+            String lowerText = text.toLowerCase(Locale.ROOT);
             Log.d(TAG, "  Checking for keywords in: \"" + lowerText + "\"");
 
             // Check each category for better logging and context
@@ -275,28 +275,28 @@ public class EmergencyPhraseDetector {
     private String getKeywordCategory(String lowerText) {
         // Check Common SOS / Help category
         for (String keyword : COMMON_SOS_KEYWORDS) {
-            if (lowerText.contains(keyword.toLowerCase())) {
+            if (lowerText.contains(keyword.toLowerCase(Locale.ROOT))) {
                 return "Common SOS/Help";
             }
         }
 
         // Check Fear / Panic category
         for (String keyword : FEAR_PANIC_KEYWORDS) {
-            if (lowerText.contains(keyword.toLowerCase())) {
+            if (lowerText.contains(keyword.toLowerCase(Locale.ROOT))) {
                 return "Fear/Panic";
             }
         }
 
         // Check Attack / Threat category
         for (String keyword : ATTACK_THREAT_KEYWORDS) {
-            if (lowerText.contains(keyword.toLowerCase())) {
+            if (lowerText.contains(keyword.toLowerCase(Locale.ROOT))) {
                 return "Attack/Threat";
             }
         }
 
         // Check Emotional Distress category
         for (String keyword : EMOTIONAL_DISTRESS_KEYWORDS) {
-            if (lowerText.contains(keyword.toLowerCase())) {
+            if (lowerText.contains(keyword.toLowerCase(Locale.ROOT))) {
                 return "Emotional Distress";
             }
         }

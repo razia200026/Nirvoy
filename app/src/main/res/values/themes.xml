@@ -1,25 +1,58 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
 
     <style name="Theme.SafetyApp" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Primary colors -->
-        <item name="colorPrimary">@color/blue</item>       <!-- Action bar/toolbar -->
-        <item name="colorPrimaryVariant">@color/blue_light</item>
-        <item name="colorOnPrimary">@color/white</item>     <!-- Text/icons on primary -->
-
-        <!-- Secondary colors -->
-        <item name="colorSecondary">@color/red</item>       <!-- Accent buttons -->
-        <item name="colorSecondaryVariant">@color/red_light</item>
-        <item name="colorOnSecondary">@color/white</item>   <!-- Text/icons on secondary -->
-
-        <!-- Status bar -->
-        <item name="android:statusBarColor">@color/blue</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <!-- Light icons on dark status bar -->
+        <item name="colorPrimary">@color/primary</item>
+        <item name="colorOnPrimary">@color/on_primary</item>
+        <item name="colorPrimaryContainer">@color/primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/on_primary_container</item>
+        <item name="colorSecondary">@color/secondary</item>
+        <item name="colorOnSecondary">@color/on_secondary</item>
+        <item name="colorSecondaryContainer">@color/secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/on_secondary_container</item>
+        <item name="colorTertiary">@color/primary</item>
+        <item name="colorOnTertiary">@color/on_primary</item>
+        <item name="colorTertiaryContainer">@color/primary_container</item>
+        <item name="colorOnTertiaryContainer">@color/on_primary_container</item>
+        <item name="android:colorBackground">@color/surface</item>
+        <item name="colorOnBackground">@color/on_surface</item>
+        <item name="colorSurface">@color/surface</item>
+        <item name="colorOnSurface">@color/on_surface</item>
+        <item name="colorSurfaceVariant">@color/surface_variant</item>
+        <item name="colorOnSurfaceVariant">@color/on_surface_variant</item>
+        <item name="colorSurfaceContainerLowest">@color/surface_container_lowest</item>
+        <item name="colorSurfaceContainerLow">@color/surface_container_low</item>
+        <item name="colorSurfaceContainer">@color/surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/surface_container_highest</item>
+        <item name="colorOutline">@color/outline</item>
+        <item name="colorOutlineVariant">@color/outline_variant</item>
+        <item name="colorError">@color/error</item>
+        <item name="colorOnError">@color/on_error</item>
+        <item name="colorErrorContainer">@color/error_container</item>
+        <item name="colorOnErrorContainer">@color/on_error_container</item>
+        <item name="colorSurfaceInverse">@color/inverse_surface</item>
+        <item name="colorOnSurfaceInverse">@color/inverse_on_surface</item>
+        <item name="colorPrimaryInverse">@color/inverse_primary</item>
+        <!-- Chosen entries in dialogs, in the same colour as on screens -->
+        <item name="colorControlActivated">?attr/colorPrimary</item>
+        <!-- "Skip" instead of "SKIP", like on all other buttons -->
+        <item name="actionMenuTextAppearance">@style/TextAppearance.Material3.LabelLarge</item>
     </style>
 
+    <style name="Theme.SafetyApp.Splash">
+        <item name="android:windowBackground">@color/logo_navy</item>
+    </style>
+
+    <!-- The SOS screen looks the same in light and dark mode. -->
     <style name="Theme.SafetyApp.Sos">
         <item name="android:windowBackground">@color/sos_background</item>
-        <item name="android:statusBarColor">@color/sos_background</item>
-        <item name="android:navigationBarColor">@color/sos_background</item>
+    </style>
+
+    <!-- The photo cropper draws its own toolbar and does not know about the status bar. -->
+    <style name="Theme.SafetyApp.Crop" parent="Theme.AppCompat.DayNight.DarkActionBar">
+        <item name="colorPrimary">@color/logo_navy</item>
+        <item name="colorPrimaryDark">@color/logo_navy</item>
+        <item name="android:fitsSystemWindows">true</item>
     </style>
 </resources>

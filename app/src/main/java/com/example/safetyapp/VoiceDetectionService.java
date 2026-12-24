@@ -18,12 +18,12 @@ import android.os.PowerManager;
 import android.util.Log;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
-import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 
 import com.example.safetyapp.helper.BackgroundKeywordDetector;
 import com.example.safetyapp.sos.Notifications;
 import com.example.safetyapp.sos.SosService;
 import com.example.safetyapp.sos.SosTrigger;
+import com.example.safetyapp.ui.Screen;
 
 public class VoiceDetectionService extends Service {
 
@@ -31,9 +31,7 @@ public class VoiceDetectionService extends Service {
     private static final int NOTIFICATION_ID = Notifications.VOICE;
     private static final long COOLDOWN_PERIOD = 30000; // 30 seconds
 
-    public static final String ACTION_STATUS_UPDATE = "com.example.safetyapp.VOICE_STATUS_UPDATE";
-    public static final String EXTRA_STATUS = "status";
-    public static final String EXTRA_KEYWORD = "keyword";
+    private static final String SETTING = "voice_detection";
 
     private BackgroundKeywordDetector keywordDetector;
     private PowerManager.WakeLock wakeLock;
@@ -41,9 +39,28 @@ public class VoiceDetectionService extends Service {
     private boolean isInCooldown = false;
     private Runnable healthCheckRunnable;
 
+    public static boolean isOn(Context context) {
+        return settings(context).getBoolean(SETTING, false);
+    }
+
     /** Call from a visible screen: Android gives no microphone to a service started in the background. */
-    public static void start(Context context) {
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
+    public static void turnOn(Context context) {
+        settings(context).edit().putBoolean(SETTING, true).apply();
+        startIfOn(context);
+    }
+
+    public static void turnOff(Context context) {
+        settings(context).edit().putBoolean(SETTING, false).apply();
+        context.stopService(new Intent(context, VoiceDetectionService.class));
+    }
+
+    private static SharedPreferences settings(Context context) {
+        return context.getSharedPreferences(SosService.SETTINGS, MODE_PRIVATE);
+    }
+
+    /** Call from a visible screen, like {@link #turnOn}. */
+    public static void startIfOn(Context context) {
+        if (!isOn(context) || ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED) return;
         ContextCompat.startForegroundService(context, new Intent(context, VoiceDetectionService.class));
     }
@@ -90,8 +107,7 @@ public class VoiceDetectionService extends Service {
 
         // Start foreground service with notification
         try {
-            startForeground(NOTIFICATION_ID, createNotification(keywordDetector == null
-                    ? "Initializing voice detection..." : "🎙️ Listening for emergency words..."));
+            startForeground(NOTIFICATION_ID, createNotification(keywordDetector == null ? R.string.voice_restarting : R.string.voice_listening));
             Log.i("VoiceService", "✅ Foreground service started with notification");
         } catch (RuntimeException e) { // No microphone permission, or restarted in the background.
             Log.e("VoiceService", "❌ Not allowed to start the foreground service now", e);
@@ -100,8 +116,7 @@ public class VoiceDetectionService extends Service {
         }
 
         // Check if voice detection is enabled in settings
-        SharedPreferences prefs = getSharedPreferences("AppSettingsPrefs", MODE_PRIVATE);
-        boolean voiceDetectionEnabled = prefs.getBoolean("voice_detection", false);
+        boolean voiceDetectionEnabled = isOn(this);
         Log.i("VoiceService", "Voice detection setting: " + (voiceDetectionEnabled ? "ENABLED" : "DISABLED"));
 
         if (!voiceDetectionEnabled) {
@@ -146,11 +161,10 @@ public class VoiceDetectionService extends Service {
 
                 // Start cooldown
                 isInCooldown = true;
-                updateNotification("⏳ Cooldown active (30s)...");
 
                 mainHandler.postDelayed(() -> {
                     isInCooldown = false;
-                    updateNotification("🎙️ Listening for emergency words...");
+                    updateNotification(R.string.voice_listening);
                     Log.i("VoiceService", "Cooldown ended - ready for next detection");
                 }, COOLDOWN_PERIOD);
 
@@ -161,12 +175,10 @@ public class VoiceDetectionService extends Service {
             @Override
             public void onStatusChanged(boolean isListening) {
                 if (isListening && !isInCooldown) {
-                    updateNotification("🎙️ Listening for emergency words...");
-                    broadcastStatus("listening");
+                    updateNotification(R.string.voice_listening);
                     Log.d("VoiceService", "Background audio monitoring active");
                 } else if (!isListening) {
-                    updateNotification("⚠️ Audio monitoring paused");
-                    broadcastStatus("paused");
+                    updateNotification(R.string.voice_restarting);
                 }
             }
         });
@@ -206,27 +218,12 @@ public class VoiceDetectionService extends Service {
         Log.i("VoiceService", "Health check monitoring started (checking every 30 seconds)");
     }
 
-    private void broadcastStatus(String status) {
-        Intent intent = new Intent(ACTION_STATUS_UPDATE);
-        intent.putExtra(EXTRA_STATUS, status);
-        LocalBroadcastManager.getInstance(this).sendBroadcast(intent);
-    }
-
-    private void broadcastKeywordDetection(String keyword) {
-        Intent intent = new Intent(ACTION_STATUS_UPDATE);
-        intent.putExtra(EXTRA_STATUS, "keyword_detected");
-        intent.putExtra(EXTRA_KEYWORD, keyword);
-        LocalBroadcastManager.getInstance(this).sendBroadcast(intent);
-    }
-
     private void triggerEmergency(String keyword) {
         Log.i("VoiceService", "========================================");
         Log.i("VoiceService", "🚨🚨🚨 EMERGENCY TRIGGERED 🚨🚨🚨");
         Log.i("VoiceService", "Keyword detected: \"" + keyword + "\"");
         Log.i("VoiceService", "========================================");
 
-        broadcastKeywordDetection(keyword);
-        updateNotification("🚨 Emergency detected! Starting SOS...");
         SosService.trigger(this, SosTrigger.VOICE);
     }
 
@@ -237,10 +234,9 @@ public class VoiceDetectionService extends Service {
             // Channel for ongoing monitoring (low priority)
             NotificationChannel channel = new NotificationChannel(
                     CHANNEL_ID,
-                    "Voice Detection Service",
+                    ContextCompat.getContextForLanguage(this).getString(R.string.voice_experimental),
                     NotificationManager.IMPORTANCE_LOW
             );
-            channel.setDescription("Listens for emergency keywords");
             channel.setShowBadge(false);
             manager.createNotificationChannel(channel);
 
@@ -250,8 +246,9 @@ public class VoiceDetectionService extends Service {
         }
     }
 
-    private Notification createNotification(String contentText) {
-        Intent notificationIntent = new Intent(this, AIVoiceActivity.class);
+    private Notification createNotification(int text) {
+        Context texts = ContextCompat.getContextForLanguage(this);
+        Intent notificationIntent = Screen.VOICE.intent(this);
         PendingIntent pendingIntent = PendingIntent.getActivity(
                 this,
                 0,
@@ -260,8 +257,8 @@ public class VoiceDetectionService extends Service {
         );
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle("🎙️ AI Voice Guardian Active")
-                .setContentText(contentText)
+                .setContentTitle(texts.getString(R.string.voice_experimental))
+                .setContentText(texts.getString(text))
                 .setSmallIcon(R.drawable.ic_microphone)
                 .setContentIntent(pendingIntent)
                 .setOngoing(true)
@@ -269,9 +266,9 @@ public class VoiceDetectionService extends Service {
                 .build();
     }
 
-    private void updateNotification(String contentText) {
+    private void updateNotification(int text) {
         NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-        manager.notify(NOTIFICATION_ID, createNotification(contentText));
+        manager.notify(NOTIFICATION_ID, createNotification(text));
     }
 
     @Override

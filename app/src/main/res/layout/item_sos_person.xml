@@ -3,30 +3,26 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:paddingTop="8dp"
-    android:paddingBottom="8dp">
+    android:orientation="vertical"
+    android:paddingTop="6dp"
+    android:paddingBottom="6dp">
 
     <TextView
         android:id="@+id/tv_person_name"
-        android:layout_width="0dp"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
         android:ellipsize="end"
         android:maxLines="1"
-        android:textColor="@color/white"
-        android:textSize="18sp"
-        android:textStyle="bold"
+        android:textAppearance="?attr/textAppearanceTitleMedium"
+        android:textColor="@color/on_sos"
         tools:text="Ma" />
 
     <TextView
         android:id="@+id/tv_person_delivery"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="16dp"
         android:accessibilityLiveRegion="polite"
-        android:textColor="@color/white"
-        android:textSize="16sp"
+        android:textAppearance="?attr/textAppearanceBodyLarge"
+        android:textColor="@color/on_sos"
         tools:text="@string/delivery_delivered" />
 </LinearLayout>

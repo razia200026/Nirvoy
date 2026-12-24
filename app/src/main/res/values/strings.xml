@@ -1,13 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-<!--    <string name="app_name">SafetyApp</string>-->
-    <string name="app_name">নির্ভয়</string>
-    <string name="welcome_message">Welcome to নির্ভয়!</string>
+
+    <!-- General -->
+    <string name="app_name" translatable="false">নির্ভয়</string>
+    <string name="cancel">Cancel</string>
+    <string name="ok">OK</string>
+    <string name="save">Save</string>
+    <string name="saved">Saved</string>
+    <string name="next">Next</string>
+    <string name="back">Back</string>
+    <string name="skip">Skip</string>
+    <string name="finish">Finish</string>
+    <string name="off">Off</string>
+    <string name="allow">Allow</string>
+    <string name="turn_on">Turn on</string>
+    <string name="saved_on_phone_only">Saved on this phone, but not in your account</string>
+
+    <!-- Tabs and screen titles -->
+    <string name="tab_home">Home</string>
+    <string name="tab_contacts">Contacts</string>
+    <string name="tab_profile">Profile</string>
+    <string name="tab_settings">Settings</string>
+    <string name="title_contacts">Emergency contacts</string>
+    <string name="title_message">Message and countdown</string>
+    <string name="title_test">Try it out</string>
+    <string name="title_share_location">Share my location</string>
+    <string name="title_im_safe">I\'m safe</string>
+    <string name="title_numbers">Emergency numbers</string>
+    <string name="onboarding_step">Step %1$d of %2$d</string>
+
+    <!-- Home -->
+    <string name="home_ready">SOS is ready</string>
+    <string name="home_gesture_both">Shaking the phone or pressing the power button starts it too.</string>
+    <string name="home_gesture_shake">Shaking the phone starts it too.</string>
+    <string name="home_gesture_power">Pressing the power button starts it too.</string>
+    <string name="home_no_contacts">Add an emergency contact</string>
+    <string name="home_no_contacts_why">An SOS has nobody to alert yet.</string>
+    <string name="home_no_sms">Allow text messages</string>
+    <string name="home_no_sms_why">Without this your contacts get nothing.</string>
+    <string name="home_no_location">Allow location</string>
+    <string name="home_no_location_why">Your contacts would not know where you are.</string>
+    <string name="home_location_off">Turn on location</string>
+    <string name="home_location_off_why">It is switched off on this phone.</string>
+    <string name="home_no_notifications">Allow notifications</string>
+    <string name="home_no_notifications_why">They show the countdown and its Cancel button.</string>
+    <string name="home_add">Add</string>
+    <string name="sos" translatable="false">SOS</string>
+    <string name="sos_hint">Tap for a countdown. Hold to send right away.</string>
+    <string name="sos_hint_active">SOS is running. Tap to open it.</string>
+    <string name="sos_button_description">SOS. Starts a countdown.</string>
+    <string name="sos_button_hold">Send right away</string>
+    <string name="action_video">Record video</string>
+    <string name="action_video_stop">Stop recording</string>
+
+    <!-- Emergency contacts -->
+    <string name="contacts_intro">They get an SMS with your location when you send an SOS.</string>
+    <string name="contacts_empty">Nobody here yet. Add someone you trust.</string>
+    <string name="contact_add">Add contact</string>
+    <string name="contact_edit">Edit contact</string>
+    <string name="contact_from_phone">Choose from phone</string>
+    <string name="contact_type_in">Type in a number</string>
+    <string name="contact_name">Name</string>
+    <string name="contact_phone">Phone number</string>
+    <string name="contact_test">Test</string>
+    <string name="contact_test_question">Send %1$s a test SMS? It says that this is only a test.</string>
+    <string name="contact_test_send">Send test</string>
+    <string name="contact_tested">Test sent on %1$s</string>
+    <string name="contact_not_tested">Not tested yet</string>
+    <string name="contact_more">More options for %1$s</string>
+    <string name="contact_menu_edit">Edit</string>
+    <string name="contact_menu_delete">Delete</string>
+    <string name="contact_delete_question">Delete %1$s? They will no longer be alerted.</string>
+    <string name="contact_needs_name">Enter a name</string>
+    <string name="contact_bad_number">This is not a phone number</string>
+    <string name="contact_duplicate">You already have this number</string>
+    <string name="contact_added">Contact added</string>
+    <string name="contact_updated">Contact updated</string>
+    <string name="contact_deleted">Contact deleted</string>
+    <string name="contact_not_saved">The change could not be saved</string>
+    <string name="contact_no_picker">No contacts app found</string>
+
+    <!-- Message and countdown -->
+    <string name="message_label">Your message</string>
+    <string name="message_default">Help me!</string>
+    <string name="message_countdown">Countdown before sending</string>
+    <string name="message_countdown_why">Gives you time to cancel a false alarm.</string>
+    <string name="message_countdown_none">No countdown</string>
+    <string name="message_preview">Your contacts will get this SMS</string>
+
+    <!-- Test alert -->
+    <string name="test_intro">Send all your contacts a test SMS. You will know that it works, and they will know what to expect.</string>
+
+    <!-- Sending messages -->
+    <string name="message_no_contacts">Add an emergency contact first</string>
+    <string name="message_sms_refused">SMS is not allowed, so nothing was sent</string>
+    <string name="message_partly_sent">Sent to %1$d of %2$d contacts</string>
+    <string name="send_sms">Send by SMS</string>
+    <string name="send_whatsapp">Share on WhatsApp</string>
+
+    <!-- Texts of the SMS messages. They can go to people who do not have the app. -->
+    <string name="sms_emergency">EMERGENCY: %1$s</string>
+    <string name="sms_emergency_from">EMERGENCY from %1$s: %2$s</string>
+    <string name="sms_location">Location: %1$s (within %2$s, %3$s)</string>
+    <string name="sms_last_location">Last known location (%1$s ago): %2$s</string>
+    <string name="sms_no_location">Location not found yet.</string>
+    <string name="sms_live">Live: %1$s</string>
+    <string name="sms_battery">Battery %1$d%%</string>
+    <string name="sms_update">SOS update</string>
+    <string name="sms_update_from">SOS update from %1$s</string>
+    <string name="sms_live_location">Live location: %1$s</string>
+    <string name="sms_meters">%1$d m</string>
+    <string name="sms_kilometers">%1$.1f km</string>
+    <string name="sms_minutes">%1$d min</string>
+    <string name="sms_hours">%1$d h</string>
+    <string name="sms_days">%1$d days</string>
+    <string name="sms_test">TEST, no emergency. You are my emergency contact in the Nirvoy app. In an emergency you get an SMS like this with my location.</string>
+    <string name="share_location_message">I\'m sharing my location with you: %1$s</string>
+    <string name="im_safe_message">I\'m safe now.</string>
+
+    <!-- I'm safe -->
+    <string name="im_safe_intro">Goes to all your emergency contacts.</string>
+
+    <!-- Share my location -->
+    <string name="share_intro">Your contacts can follow you on a map for up to one hour.</string>
+    <string name="share_on">Your location is being shared</string>
+    <string name="share_off">Your location is not being shared</string>
+    <string name="share_stop">Stop sharing</string>
+    <string name="share_no_location">Allow location to share it</string>
+    <string name="share_turn_on_location">Turn on location on this phone first</string>
+    <string name="share_channel">Location sharing</string>
+    <string name="share_notification">Your contacts can follow you on a map</string>
+
+    <!-- Emergency numbers -->
+    <string name="numbers_intro">Tap a number to open it in your phone app.</string>
+    <string name="number_police">Police</string>
+    <string name="number_ambulance">Ambulance</string>
+    <string name="number_fire">Fire service</string>
+    <string name="number_women">Violence against women and children</string>
+    <string name="number_child">Child helpline</string>
+    <string name="number_health">Health advice line</string>
+    <string name="number_call">Call %1$s, %2$s</string>
+    <string name="no_phone_app">This device has no phone app</string>
 
     <!-- SOS: countdown -->
     <string name="sos_sending_title">Sending SOS</string>
     <string name="sos_countdown_hint">Tap Cancel if this was a mistake</string>
     <string name="sos_alerting">Alerting %1$s</string>
-    <string name="sos_cancel">Cancel</string>
     <string name="sos_send_now">Send now</string>
     <string name="sos_back_hint">The SOS is still counting down. Tap Cancel to stop it.</string>
 
@@ -18,7 +156,6 @@
     <string name="sos_needs_sms_permission">Alerts are not going out: SMS is not allowed. Tap to fix.</string>
     <string name="sos_allow_sms">Allow SMS</string>
     <string name="sos_call_999">Call 999</string>
-    <string name="sos_share">Share on WhatsApp</string>
     <string name="sos_stop">Stop SOS</string>
     <string name="sos_stop_question">Stop sending alerts and sharing your location?</string>
     <string name="sos_keep_going">Keep going</string>
@@ -40,26 +177,22 @@
 
     <!-- Protection in the background -->
     <string name="channel_guard">Protection</string>
-    <string name="channel_sos">SOS</string>
     <string name="guard_title">Protection is on</string>
-    <string name="guard_both">Shake %1$d times or press power %2$d times to send an SOS</string>
-    <string name="guard_shake">Shake %1$d times to send an SOS</string>
-    <string name="guard_power">Press power %1$d times to send an SOS</string>
+    <string name="guard_both">Shake %1$d× or press power %2$d× to send an SOS</string>
+    <string name="guard_shake">Shake %1$d× to send an SOS</string>
+    <string name="guard_power">Press power %1$d× to send an SOS</string>
     <string name="guard_no_contacts">Add an emergency contact so an SOS can reach someone</string>
-
     <string name="guard_no_sms">SMS is not allowed, so an SOS cannot reach anyone. Tap to fix.</string>
 
-    <!-- Setup checklist -->
+    <!-- Permission checklist -->
     <string name="setup_title">Get ready for an SOS</string>
     <string name="setup_intro">An SOS can only work if your phone allows a few things. You can change these at any time in Settings.</string>
     <string name="setup_ready">Everything an SOS needs is allowed.</string>
     <string name="setup_needed">Needed</string>
     <string name="setup_recommended">Recommended</string>
     <string name="setup_optional">Optional</string>
-    <string name="setup_allow">Allow</string>
     <string name="setup_allow_item">Allow %1$s</string>
     <string name="setup_allowed">✓ Allowed</string>
-    <string name="setup_done">Done</string>
     <string name="setup_sms">Text messages</string>
     <string name="setup_sms_why">Sends the SOS to your emergency contacts. Without this they get nothing.</string>
     <string name="setup_location">Location</string>
@@ -77,39 +210,10 @@
     <string name="setup_video">Camera and microphone</string>
     <string name="setup_video_why">Records video during an SOS. It stays on your phone.</string>
 
-    <!-- Account -->
-    <string name="profile_not_set">Not set</string>
-    <string name="profile_add_name">Add your name</string>
-    <string name="profile_updated">Profile updated</string>
-    <string name="profile_not_saved">Your changes could not be saved</string>
-    <string name="signup_name">Your name</string>
-    <string name="signup_name_hint">Shown to your contacts in an SOS</string>
-    <string name="signup_mobile">Mobile number (optional)</string>
-    <string name="signup_mobile_hint">Enter your mobile number</string>
-    <string name="signup_needs_name">Enter your name, so your contacts know who needs help</string>
-
-    <!-- Emergency contacts -->
-    <string name="contact_needs_name">Enter a name</string>
-    <string name="contact_bad_number">This is not a phone number</string>
-    <string name="contact_duplicate">You already have this number</string>
-    <string name="contact_added">Contact added</string>
-    <string name="contact_updated">Contact updated</string>
-    <string name="contact_deleted">Contact deleted</string>
-    <string name="contact_not_saved">The change could not be saved</string>
-    <string name="contact_no_picker">No contacts app found</string>
-
-    <!-- Settings -->
-    <string name="settings_permissions">Permissions</string>
-    <string name="settings_beep">Beep during countdown</string>
-    <string name="settings_vibrate">Vibrate during countdown</string>
-    <string name="settings_shake">Shakes for SOS</string>
-    <string name="settings_shake_battery">Uses some battery, because the phone cannot sleep deeply</string>
-    <string name="settings_presses">Power presses for SOS</string>
-
     <!-- Video -->
+    <string name="video_channel">Video recording</string>
     <string name="video_recording_title">Recording video</string>
     <string name="video_recording_text">Stops by itself after 60 seconds</string>
-    <string name="video_stop">Stop recording</string>
     <string name="video_saved_title">Video saved</string>
     <string name="video_saved_text">It is only on this phone, in Movies/Safety Evidence</string>
     <string name="video_needs_camera">Allow the camera to record video</string>
@@ -117,40 +221,128 @@
     <!-- Voice trigger -->
     <string name="voice_experimental">Voice trigger (experimental)</string>
     <string name="voice_warning">This is an experiment. It can miss a real call for help, and normal talk can set it off. It uses your phone\'s speech recognition, which may send audio to its provider.\n\nRely on the SOS button, shaking or the power button instead.</string>
-    <string name="voice_enable">Turn on</string>
+    <string name="voice_phrases">See what it listens for</string>
     <string name="voice_listening">Listening</string>
     <string name="voice_restarting">One moment…</string>
     <string name="voice_off">Off. You can turn it on in Settings.</string>
     <string name="voice_no_microphone">The microphone is not allowed</string>
     <string name="voice_not_available">This phone has no speech recognition</string>
     <string name="voice_how">Say one of these loudly and clearly. The SOS countdown then starts.</string>
-    <string name="language_english">English</string>
-    <string name="language_bangla">বাংলা</string>
     <string name="voice_paused_title">Voice trigger is paused</string>
     <string name="voice_paused_text">Your phone restarted. Open the app to turn it back on.</string>
 
-    <!-- Messages -->
-    <string name="share_location_message">I\'m sharing my location with you: %1$s</string>
-    <string name="message_no_contacts">Add an emergency contact first</string>
-    <string name="message_allow_sms">Allow SMS, then send again</string>
-    <string name="message_sending">Sending to %1$d contacts…</string>
-    <string name="message_sent">Sent to all %1$d contacts</string>
-    <string name="message_partly_sent">Sent to %1$d of %2$d contacts</string>
+    <!-- Settings -->
+    <string name="settings_sos">When you need help</string>
+    <string name="settings_protection">Protection</string>
+    <string name="settings_app">App</string>
+    <string name="settings_account">Account</string>
+    <string name="settings_shake">Shake to send an SOS</string>
+    <string name="settings_shake_battery">%1$s. Uses some battery, because the phone cannot sleep deeply.</string>
+    <string name="settings_presses">Power button to send an SOS</string>
+    <string name="settings_beep">Beep during the countdown</string>
+    <string name="settings_beep_why">Off is safer: a sound could give you away.</string>
+    <string name="settings_vibrate">Vibrate during the countdown</string>
+    <string name="settings_pin">PIN to stop an SOS</string>
+    <string name="settings_pin_on">On. Only you can stop a running SOS.</string>
+    <string name="settings_pin_off">Off. Anyone holding your phone can stop it.</string>
+    <string name="settings_permissions">Permissions</string>
+    <string name="settings_permissions_missing">Something an SOS needs is missing.</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_same_as_phone">Same as phone</string>
+    <string name="language_english" translatable="false">English</string>
+    <string name="language_bangla" translatable="false">বাংলা</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="appearance_light">Light</string>
+    <string name="appearance_dark">Dark</string>
+    <string name="settings_log_out">Log out</string>
+    <string name="log_out_question">Log out? Shaking and the power button stop working until you log in again.</string>
+    <string name="log_out_sos">Stop the SOS first</string>
 
-    <string-array name="press_count_options">
-        <item>Off</item>
-        <item>2</item>
-        <item>3</item>
-        <item>4</item>
-        <item>5</item>
-    </string-array>
-    <string-array name="shake_count_options">
-        <item>Off</item>
-        <item>1</item>
-        <item>2</item>
-        <item>3</item>
-        <item>4</item>
-        <item>5</item>
-    </string-array>
+    <!-- PIN -->
+    <string name="pin_choose">Choose a PIN of 4 to 8 digits</string>
+    <string name="pin_enter">Enter your PIN</string>
+    <string name="pin_too_short">At least 4 digits</string>
+    <string name="pin_wrong">Wrong PIN</string>
+    <string name="pin_wait">Too many attempts. Wait 30 seconds.</string>
+    <string name="pin_remove">Remove PIN</string>
+    <string name="pin_forgot">If you forget it, log out and in again. That removes the PIN.</string>
 
+    <!-- Profile -->
+    <string name="profile_about">About you</string>
+    <string name="profile_name_help">Your contacts see this in an SOS</string>
+    <string name="profile_mobile">Mobile number</string>
+    <string name="profile_address">Address</string>
+    <string name="profile_medical">Medical details</string>
+    <string name="profile_medical_why">Only you can see this. Show it to a doctor or someone who helps you.</string>
+    <string name="profile_blood">Blood group</string>
+    <string name="profile_allergies">Allergies</string>
+    <string name="profile_conditions">Illnesses</string>
+    <string name="profile_medicines">Medicines</string>
+    <string name="profile_photo">Change photo</string>
+    <string name="profile_photo_failed">The photo could not be used</string>
+    <string name="profile_not_loaded">Your details could not be loaded</string>
+
+    <!-- Login -->
+    <string name="login_title">Welcome back</string>
+    <string name="email">Email</string>
+    <string name="password">Password</string>
+    <string name="log_in">Log in</string>
+    <string name="login_forgot">Forgot password?</string>
+    <string name="login_google">Continue with Google</string>
+    <string name="login_sign_up">No account yet? Sign up</string>
+    <string name="login_failed">Could not log in: %1$s</string>
+    <string name="auth_wrong">Wrong email or password</string>
+    <string name="auth_unknown">There is no account with this email</string>
+    <string name="auth_not_an_email">This is not an email address</string>
+    <string name="auth_email_taken">There already is an account with this email</string>
+    <string name="auth_no_internet">No internet connection</string>
+    <string name="auth_too_often">Too many attempts. Try again later.</string>
+    <string name="needs_email">Enter your email address</string>
+    <string name="needs_password">Enter your password</string>
+    <string name="signup_title">Create account</string>
+    <string name="signup_name">Your name</string>
+    <string name="signup_needs_name">Enter your name, so your contacts know who needs help</string>
+    <string name="signup_mobile">Mobile number (optional)</string>
+    <string name="signup_password">Password, at least 6 characters</string>
+    <string name="signup_repeat">Repeat password</string>
+    <string name="signup_password_short">At least 6 characters</string>
+    <string name="signup_password_different">The passwords are not the same</string>
+    <string name="sign_up">Sign up</string>
+    <string name="signup_log_in">Already have an account? Log in</string>
+    <string name="signup_failed">Could not create the account: %1$s</string>
+    <string name="reset_title">Reset password</string>
+    <string name="reset_intro">We will email you a link to choose a new password.</string>
+    <string name="reset_send">Send link</string>
+    <string name="reset_sent">If there is an account for %1$s, the link is on its way. Look in your spam folder too.\n\nDid you sign up with Google? Then you have no password here: use “Continue with Google”.</string>
+    <string name="reset_failed">The link could not be sent: %1$s</string>
+
+    <!-- Counts -->
+    <plurals name="home_ready_contacts">
+        <item quantity="one">%d contact will be alerted.</item>
+        <item quantity="other">%d contacts will be alerted.</item>
+    </plurals>
+    <plurals name="message_sent">
+        <item quantity="one">Sent to %d contact</item>
+        <item quantity="other">Sent to %d contacts</item>
+    </plurals>
+    <plurals name="message_sending">
+        <item quantity="one">Sending to %d contact…</item>
+        <item quantity="other">Sending to %d contacts…</item>
+    </plurals>
+    <plurals name="test_send">
+        <item quantity="one">Send test to %d contact</item>
+        <item quantity="other">Send test to %d contacts</item>
+    </plurals>
+    <plurals name="seconds">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
+    <plurals name="shakes">
+        <item quantity="one">%d shake</item>
+        <item quantity="other">%d shakes</item>
+    </plurals>
+    <plurals name="presses">
+        <item quantity="one">%d press</item>
+        <item quantity="other">%d presses</item>
+    </plurals>
 </resources>

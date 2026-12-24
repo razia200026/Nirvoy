@@ -2,6 +2,7 @@ package com.example.safetyapp.helper;
 
 import android.util.Log;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -114,7 +115,7 @@ public class EmergencyTypeDetector {
         }
 
         // Fallback to keyword matching for backward compatibility
-        String lowerPhrase = phrase.toLowerCase();
+        String lowerPhrase = phrase.toLowerCase(Locale.ROOT);
 
         // Quick keyword checks as fallback
         if (containsAny(lowerPhrase, "attack", "hitting me", "beating", "assault")) {

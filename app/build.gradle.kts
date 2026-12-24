@@ -5,12 +5,12 @@ plugins {
 
 android {
     namespace = "com.example.safetyapp"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.example.safetyapp"
         minSdk = 24
-        targetSdk = 34
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0"
 
@@ -52,7 +52,7 @@ android {
     }
 
     // Optimize packaging
-    packagingOptions {
+    packaging {
         resources {
             excludes += listOf(
                 "META-INF/LICENSE",
@@ -72,10 +72,8 @@ dependencies {
 
     // Basic Android libraries
     implementation(libs.androidx.appcompat)
-    implementation(libs.androidx.constraintlayout)
     implementation(libs.material)
     implementation ("androidx.activity:activity:1.10.1")
-    implementation ("com.google.android.material:material:1.9.0")
     implementation ("com.google.firebase:firebase-database:21.0.0")
     implementation ("com.google.android.gms:play-services-location:21.3.0")
     implementation ("com.google.android.gms:play-services-auth:21.3.0")
@@ -88,7 +86,6 @@ dependencies {
     implementation ("androidx.camera:camera-camera2:1.3.1")
     implementation ("androidx.camera:camera-lifecycle:1.3.1")
     implementation ("androidx.camera:camera-video:1.3.1")
-    implementation ("androidx.camera:camera-view:1.3.1")
 
     // Lifecycle Service for background camera recording
     implementation ("androidx.lifecycle:lifecycle-service:2.6.2")

@@ -178,7 +178,7 @@ public class BackgroundKeywordDetector {
             }
 
             // Fallback: keyword matching
-            if (containsEmergencyKeyword(text.toLowerCase())) {
+            if (containsEmergencyKeyword(text.toLowerCase(Locale.ROOT))) {
                 Log.i(TAG, "🚨 KEYWORD MATCH: \"" + text + "\"");
                 if (listener != null) {
                     listener.onKeywordDetected(text, confidence);
@@ -202,7 +202,7 @@ public class BackgroundKeywordDetector {
         };
 
         for (String keyword : keywords) {
-            if (text.contains(keyword.toLowerCase())) {
+            if (text.contains(keyword.toLowerCase(Locale.ROOT))) {
                 return true;
             }
         }

@@ -18,13 +18,17 @@ import android.content.Intent;
 import android.os.Looper;
 import android.telephony.SmsManager;
 import android.view.View;
+import android.widget.EditText;
 import android.widget.TextView;
+
+import androidx.appcompat.app.AlertDialog;
 
 import com.example.safetyapp.Contact;
 import com.example.safetyapp.R;
-import com.example.safetyapp.SetupActivity;
+import com.example.safetyapp.ScreenActivity;
 import com.example.safetyapp.sos.SosState.Delivery;
 import com.example.safetyapp.sos.SosState.Phase;
+import com.example.safetyapp.ui.Screen;
 
 import org.junit.After;
 import org.junit.Before;
@@ -36,6 +40,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.android.controller.ServiceController;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowSmsManager;
 import org.robolectric.shadows.ShadowSubscriptionManager;
 import org.robolectric.shadows.ShadowToneGenerator;
@@ -93,8 +98,8 @@ public class SosServiceTest {
         Notification notification = shadowOf(service.get()).getLastForegroundNotification();
         assertEquals(app.getString(R.string.guard_no_sms),
                 String.valueOf(notification.extras.getCharSequence(Notification.EXTRA_TEXT)));
-        assertEquals(SetupActivity.class.getName(),
-                shadowOf(notification.contentIntent).getSavedIntent().getComponent().getClassName());
+        assertEquals(Screen.SETUP.name(), shadowOf(notification.contentIntent).getSavedIntent()
+                .getStringExtra(ScreenActivity.EXTRA_SCREEN));
     }
 
     @Test
@@ -257,6 +262,45 @@ public class SosServiceTest {
         deliver("stop");
         assertTrue(activity.isFinishing());
         screen.pause().stop().destroy();
+    }
+
+    @Test
+    public void aRunningSosCanNeedThePin() {
+        SosPin.set(app, "2468");
+        assertEquals(SosPin.Check.WRONG, SosPin.check(app, "1111"));
+        assertEquals(SosPin.Check.CORRECT, SosPin.check(app, "2468"));
+        assertFalse("not stored as it is", store.pinHash().contains("2468"));
+
+        trigger();
+        wait(10_500);
+        SosActivity activity = Robolectric.buildActivity(SosActivity.class).setup().get();
+        activity.findViewById(R.id.btn_sos_stop).performClick();
+        AlertDialog question = (AlertDialog) ShadowDialog.getLatestDialog();
+        EditText pin = question.findViewById(R.id.et_pin);
+
+        pin.setText("9999");
+        question.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        shadowOf(Looper.getMainLooper()).idle();
+        assertTrue(question.isShowing());
+        assertEquals(Phase.ACTIVE, state().phase);
+
+        pin.setText("2468");
+        question.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        shadowOf(Looper.getMainLooper()).idle();
+        Intent stop = shadowOf(app).getNextStartedService();
+        while (stop != null && !"stop".equals(stop.getAction())) stop = shadowOf(app).getNextStartedService();
+        assertNotNull("the SOS is stopped", stop);
+        SosPin.set(app, null);
+    }
+
+    @Test
+    public void guessingThePinIsSlowedDown() {
+        SosPin.set(app, "2468");
+        for (int i = 0; i < 4; i++) assertEquals(SosPin.Check.WRONG, SosPin.check(app, "000" + i));
+        assertEquals(SosPin.Check.LOCKED, SosPin.check(app, "0004"));
+        assertEquals("even the right one has to wait", SosPin.Check.LOCKED, SosPin.check(app, "2468"));
+        wait(31_000);
+        assertEquals(SosPin.Check.CORRECT, SosPin.check(app, "2468"));
     }
 
     // --- helpers ---

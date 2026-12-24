@@ -1,14 +1,20 @@
 package com.example.safetyapp.helper;
 
+import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.telephony.PhoneNumberUtils;
 import android.telephony.TelephonyManager;
+import android.widget.Toast;
 
 import androidx.annotation.Nullable;
 
+import com.example.safetyapp.R;
+
 import java.util.Locale;
 
-/** Turns what people type into a number that works for both SMS and WhatsApp. */
+/** Turns what people type into a number that works for both SMS and WhatsApp, and calls numbers. */
 public final class PhoneNumbers {
 
     private static final String DEFAULT_COUNTRY = "BD";
@@ -51,6 +57,15 @@ public final class PhoneNumbers {
         String rest = number.substring(5);
         // A mobile number typed as +880 01..., or else an international one typed as 00...
         return rest.matches("1[3-9]\\d{8}") ? "+880" + rest : "+" + rest;
+    }
+
+    /** Opens the phone app with the number filled in. Tablets may not have one. */
+    public static void dial(Context context, String number) {
+        try {
+            context.startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + number)));
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(context, R.string.no_phone_app, Toast.LENGTH_LONG).show();
+        }
     }
 
     private static String countryOf(Context context) {

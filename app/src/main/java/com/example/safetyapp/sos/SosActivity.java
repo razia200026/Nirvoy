@@ -1,8 +1,8 @@
 package com.example.safetyapp.sos;
 
 import android.Manifest;
-import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -12,18 +12,25 @@ import android.view.WindowManager;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.SystemBarStyle;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.safetyapp.R;
 import com.example.safetyapp.VideoRecordingService;
 import com.example.safetyapp.helper.LocationServiceChecker;
+import com.example.safetyapp.helper.PhoneNumbers;
 import com.example.safetyapp.sos.SosState.Phase;
+import com.example.safetyapp.ui.Insets;
+import com.example.safetyapp.ui.PinDialog;
+import com.example.safetyapp.ui.SmsFragment;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
+import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -55,14 +62,17 @@ public class SosActivity extends AppCompatActivity {
     private TextView videoText;
     private View countdownGroup;
     private View activeGroup;
+    private View details;
     private View allowSms;
     private ViewGroup people;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
+        EdgeToEdge.enable(this, SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT));
         super.onCreate(savedInstanceState);
         showOverLockScreen();
         setContentView(R.layout.activity_sos);
+        Insets.pad(findViewById(R.id.sos_root));
         title = findViewById(R.id.tv_sos_title);
         subtitle = findViewById(R.id.tv_sos_subtitle);
         countdown = findViewById(R.id.tv_sos_countdown);
@@ -71,14 +81,15 @@ public class SosActivity extends AppCompatActivity {
         videoText = findViewById(R.id.tv_sos_video);
         countdownGroup = findViewById(R.id.group_countdown);
         activeGroup = findViewById(R.id.group_active);
+        details = findViewById(R.id.scroll_sos_details);
         allowSms = findViewById(R.id.btn_sos_allow_sms);
         people = findViewById(R.id.list_sos_people);
 
         findViewById(R.id.btn_sos_cancel).setOnClickListener(v -> SosService.cancel(this));
         findViewById(R.id.btn_sos_send_now).setOnClickListener(v -> SosService.sendNow(this));
-        findViewById(R.id.btn_sos_call).setOnClickListener(v ->
-                startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:999"))));
-        findViewById(R.id.btn_sos_share).setOnClickListener(v -> share());
+        findViewById(R.id.btn_sos_call).setOnClickListener(v -> PhoneNumbers.dial(this, "999"));
+        findViewById(R.id.btn_sos_share).setOnClickListener(v ->
+                SmsFragment.shareOnWhatsApp(this, SosService.state().getValue().shareText));
         findViewById(R.id.btn_sos_stop).setOnClickListener(v -> confirmStop());
         allowSms.setOnClickListener(v -> allowSms());
 
@@ -126,6 +137,8 @@ public class SosActivity extends AppCompatActivity {
         duringCountdown.setEnabled(isCountdown);
         countdownGroup.setVisibility(isCountdown ? View.VISIBLE : View.GONE);
         activeGroup.setVisibility(isCountdown ? View.GONE : View.VISIBLE);
+        countdown.setVisibility(isCountdown ? View.VISIBLE : View.GONE);
+        details.setVisibility(isCountdown ? View.GONE : View.VISIBLE);
         setText(title, getString(isCountdown ? R.string.sos_sending_title : R.string.sos_active_title));
 
         if (state.people.isEmpty()) {
@@ -137,7 +150,7 @@ public class SosActivity extends AppCompatActivity {
         }
 
         if (isCountdown) {
-            countdown.setText(String.valueOf(state.secondsLeft));
+            countdown.setText(NumberFormat.getIntegerInstance(locale()).format(state.secondsLeft));
             return;
         }
         allowSms.setVisibility(state.needsSmsPermission() ? View.VISIBLE : View.GONE);
@@ -174,10 +187,15 @@ public class SosActivity extends AppCompatActivity {
     private String locationOf(SosState state) {
         if (state.location != null) {
             return getString(R.string.sos_location_found, Math.max(5, Math.round(state.location.accuracyMeters)),
-                    new SimpleDateFormat("h:mm a", Locale.getDefault()).format(new Date(state.location.timeMs)));
+                    new SimpleDateFormat("h:mm a", locale()).format(new Date(state.location.timeMs)));
         }
         boolean isPossible = LocationFeed.isAllowed(this) && LocationServiceChecker.isLocationServiceEnabled(this);
         return getString(isPossible ? R.string.sos_location_searching : R.string.sos_location_off);
+    }
+
+    /** The language chosen in the app, which also decides about the digits. */
+    private Locale locale() {
+        return getResources().getConfiguration().getLocales().get(0);
     }
 
     private void showVideo(VideoRecordingService.Status status) {
@@ -205,19 +223,12 @@ public class SosActivity extends AppCompatActivity {
         }
     }
 
-    /** WhatsApp cannot send by itself: the user picks the chats and presses send. */
-    private void share() {
-        Intent text = new Intent(Intent.ACTION_SEND).setType("text/plain")
-                .putExtra(Intent.EXTRA_TEXT, SosService.state().getValue().shareText);
-        try {
-            startActivity(new Intent(text).setPackage("com.whatsapp"));
-        } catch (ActivityNotFoundException e) {
-            startActivity(Intent.createChooser(text, null));
-        }
-    }
-
     private void confirmStop() {
-        new AlertDialog.Builder(this)
+        if (SosPin.isSet(this)) {
+            PinDialog.require(this, () -> SosService.stop(this));
+            return;
+        }
+        new MaterialAlertDialogBuilder(this)
                 .setMessage(R.string.sos_stop_question)
                 .setPositiveButton(R.string.sos_stop, (dialog, which) -> SosService.stop(this))
                 .setNegativeButton(R.string.sos_keep_going, null)

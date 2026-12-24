@@ -50,6 +50,7 @@ public final class SosSync {
         listen(user.child("countdown_timer_seconds"), data -> {
             if (data.exists()) store.setCountdownSeconds(data.getValue(Integer.class));
         });
+        listen(user.child("mobile"), data -> store.setMobile(UserProfile.real(data.getValue(String.class))));
         listen(user.child("name"), data -> {
             String name = UserProfile.real(data.getValue(String.class));
             store.setUserName(name.isEmpty() ? account.getDisplayName() : name);

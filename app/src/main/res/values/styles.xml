@@ -1,26 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="InputField" parent="Theme.MaterialComponents.DayNight.NoActionBar">
-        <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
+    <style name="Widget.App.Card" parent="Widget.Material3.CardView.Filled">
+        <item name="cardBackgroundColor">?attr/colorSurfaceContainer</item>
+        <item name="cardCornerRadius">16dp</item>
+    </style>
+
+    <style name="Widget.App.Button" parent="Widget.Material3.Button">
+        <item name="android:minHeight">56dp</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+
+    <style name="Widget.App.Button.Tonal" parent="Widget.Material3.Button.TonalButton">
+        <item name="android:minHeight">56dp</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+
+    <style name="Widget.App.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:minHeight">56dp</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+
+    <style name="Widget.App.Button.Small" parent="Widget.Material3.Button.TonalButton">
+        <item name="android:minHeight">48dp</item>
+    </style>
+
+    <style name="Widget.App.TextInput" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="android:layout_marginTop">8dp</item>
+    </style>
+
+    <style name="Widget.App.Dropdown" parent="Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu">
+        <item name="android:layout_marginTop">8dp</item>
+    </style>
+
+    <!-- A setting with a switch: the whole row can be tapped, and screen readers read it as one. -->
+    <style name="Widget.App.SwitchRow" parent="Widget.Material3.CompoundButton.MaterialSwitch">
         <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">56dp</item>
-        <item name="android:padding">16dp</item>
-        <item name="android:textColor">@color/black</item>
-        <item name="android:textColorHint">@color/gray</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="android:paddingStart">@dimen/screen_padding</item>
+        <item name="android:paddingEnd">@dimen/screen_padding</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyLarge</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
     </style>
 
-    <style name="NavDrawerTextStyle" parent="TextAppearance.AppCompat">
-        <item name="android:textSize">16sp</item>
-        <item name="android:textStyle">normal</item>
-        <item name="android:fontFamily">sans-serif-medium</item>
+    <style name="TextAppearance.App.Section" parent="TextAppearance.Material3.TitleSmall">
+        <item name="android:textColor">?attr/colorPrimary</item>
     </style>
 
-    <style name="SpinnerTheme" parent="Theme.AppCompat.Light">
-        <item name="android:textColorPrimary">#5245A1</item>
-        <item name="android:textColor">#5245A1</item>
-        <item name="colorControlNormal">#5245A1</item>
-        <item name="android:textSize">16sp</item>
-        <item name="android:fontFamily">sans-serif-medium</item>
+    <style name="Widget.App.Section" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">24dp</item>
+        <item name="android:layout_marginBottom">8dp</item>
+        <item name="android:textAppearance">@style/TextAppearance.App.Section</item>
     </style>
 
+    <style name="ShapeAppearance.App.Circle" parent="">
+        <item name="cornerSize">50%</item>
+    </style>
+
+    <!-- Buttons on the red SOS screen -->
+    <style name="Widget.App.Button.OnSos" parent="Widget.App.Button">
+        <item name="backgroundTint">@color/on_sos</item>
+        <item name="android:textColor">@color/sos_background</item>
+        <item name="iconTint">@color/sos_background</item>
+        <item name="android:textSize">20sp</item>
+        <item name="android:minHeight">@dimen/sos_button_main</item>
+    </style>
+
+    <style name="Widget.App.Button.OnSos.Outlined" parent="Widget.App.Button.Outlined">
+        <item name="strokeColor">@color/on_sos</item>
+        <item name="android:textColor">@color/on_sos</item>
+        <item name="android:textSize">18sp</item>
+        <item name="android:minHeight">@dimen/sos_button</item>
+    </style>
 </resources>

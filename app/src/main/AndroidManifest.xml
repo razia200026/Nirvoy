@@ -53,12 +53,13 @@
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
-        android:icon="@drawable/icon"
+        android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:roundIcon="@drawable/icon"
+        android:localeConfig="@xml/locales_config"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.SafetyApp"
-        tools:targetApi="31">
+        tools:targetApi="33">
 
         <!-- FileProvider for camera/photo sharing -->
         <provider
@@ -75,7 +76,7 @@
         <activity
             android:name=".SplashActivity"
             android:exported="true"
-            android:theme="@style/Theme.SafetyApp">
+            android:theme="@style/Theme.SafetyApp.Splash">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
@@ -83,37 +84,30 @@
             </intent-filter>
         </activity>
 
-        <!-- Main and other screens -->
-        <activity android:name=".MainActivity" />
+        <!-- Before login -->
         <activity
-            android:name=".ProfileActivity"
-            android:parentActivityName=".MainActivity" />
-        <!-- Image Cropper Activity -->
+            android:name=".LoginActivity"
+            android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name="com.canhub.cropper.CropImageActivity"
-            android:theme="@style/Base.Theme.AppCompat" />
-        <activity android:name=".LiveLocation" />
-        <activity android:name=".SignupActivity" />
-        <activity android:name=".LoginActivity" />
+            android:name=".SignupActivity"
+            android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".ResetPasswordActivity"
-            android:parentActivityName=".LoginActivity" />
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- After login -->
         <activity
-            android:name=".SafeZoneActivity"
-            android:label="I'm Safe"
-            android:parentActivityName=".MainActivity" />
+            android:name=".MainActivity"
+            android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".SaveSMSActivity"
-            android:label="Sms Settings"
-            android:parentActivityName=".MainActivity" />
+            android:name=".OnboardingActivity"
+            android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".InCaseEmergencyActivity"
-            android:label="InCaseEmergencyActivity Settings"
-            android:parentActivityName=".MainActivity" />
+            android:name=".ScreenActivity"
+            android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".AIVoiceActivity"
-            android:label="AIVoiceActivity Settings"
-            android:parentActivityName=".MainActivity" />
+            android:name="com.canhub.cropper.CropImageActivity"
+            android:theme="@style/Theme.SafetyApp.Crop" />
         <activity
             android:name=".sos.SosActivity"
             android:excludeFromRecents="true"
@@ -123,13 +117,6 @@
             android:taskAffinity=""
             android:theme="@style/Theme.SafetyApp.Sos"
             android:turnScreenOn="true" />
-        <activity
-            android:name=".SettingsActivity"
-            android:theme="@style/Theme.MaterialComponents.DayNight.NoActionBar" />
-        <activity
-            android:name=".SetupActivity"
-            android:parentActivityName=".MainActivity" />
-
         <!-- Broadcast receiver -->
         <receiver
             android:name=".BootReceiver"
@@ -142,6 +129,15 @@
         </receiver>
 
         <!-- Service -->
+        <!-- Remembers the language chosen in the app on phones older than Android 13 -->
+        <service
+            android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
+            android:enabled="false"
+            android:exported="false">
+            <meta-data
+                android:name="autoStoreLocales"
+                android:value="true" />
+        </service>
         <service
             android:name=".VoiceDetectionService"
             android:foregroundServiceType="microphone"
