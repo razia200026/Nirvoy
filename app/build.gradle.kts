@@ -1,7 +1,14 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("com.google.gms.google-services")
 }
+
+// The signing key lies next to the project, never in it. Without it the release build stays unsigned.
+val keyFolder = rootProject.file("../Nirvoy-signing-key")
+val key = Properties()
+keyFolder.resolve("keystore.properties").takeIf { it.exists() }?.reader()?.use { key.load(it) }
 
 android {
     namespace = "com.example.safetyapp"
@@ -11,8 +18,8 @@ android {
         applicationId = "com.example.safetyapp"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "2.0.0"
 
         // Optimize native libraries
         ndk {
@@ -30,8 +37,20 @@ android {
         }
     }
 
+    signingConfigs {
+        if (key.isNotEmpty()) {
+            create("release") {
+                storeFile = keyFolder.resolve(key.getProperty("storeFile"))
+                storePassword = key.getProperty("storePassword")
+                keyAlias = key.getProperty("keyAlias")
+                keyPassword = key.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true  // Enable code shrinking
             isShrinkResources = true  // Remove unused resources
             proguardFiles(

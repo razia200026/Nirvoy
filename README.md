@@ -6,7 +6,7 @@
 
 [![Android](https://img.shields.io/badge/Platform-Android-green.svg)](https://www.android.com/)
 [![API](https://img.shields.io/badge/API-24%2B-brightgreen.svg?style=flat)](https://android-arsenal.com/api?level=24)
-[![Version](https://img.shields.io/badge/Version-1.0.0-blue.svg)](https://github.com/yourusername/safety-app)
+[![Version](https://img.shields.io/badge/Version-2.0.0-blue.svg)](https://github.com/yourusername/safety-app)
 [![License](https://img.shields.io/badge/License-Educational-orange.svg)](LICENSE)
 
 </div>
@@ -338,6 +338,9 @@ sh gradlew assembleDebug
 sh gradlew testDebugUnitTest
 ```
 
+Release builds (`assembleRelease`) are only signed on a computer that has the key, in a folder
+`Nirvoy-signing-key` next to the project. Android does not install unsigned builds.
+
 ### Step 4: Install APK
 
 ```bash
@@ -622,7 +625,7 @@ We welcome contributions! Please:
 
 - **Email:** shraboni.diit@gmail.com
 - **Project Type:** Educational/Research
-- **Version:** 1.0.0
+- **Version:** 2.0.0
 - **Last Updated:** December 2026
 
 ---
@@ -672,7 +675,7 @@ services (911, 112, etc.) when in immediate danger.
 
 ---
 
-**Version 1.0.0** | **Last Updated: December 2026**
+**Version 2.0.0** | **Last Updated: December 2026**
 
 Made with ❤️ for a safer world
 

@@ -15,6 +15,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "676749060052-2qk191l0qceaslfvtfv6rd3mr9p0bhp6.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.safetyapp",
+            "certificate_hash": "78bc500f110efa80ce9a4b086e7730ae69b8e55b"
+          }
+        },
+        {
           "client_id": "676749060052-qjdkdsoueiuvjbu7n1jc8uaq3ur332ku.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
