@@ -25,6 +25,7 @@ import androidx.fragment.app.Fragment;
 
 import com.example.safetyapp.R;
 import com.example.safetyapp.sos.SosService;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -57,6 +58,7 @@ public class SetupFragment extends Fragment {
     private final ActivityResultLauncher<String[]> permissions = registerForActivityResult(
             new ActivityResultContracts.RequestMultiplePermissions(), result -> onAnswer());
     private String asked;
+    private int askedTitle;
     private boolean couldExplain;
 
     public SetupFragment() {
@@ -78,7 +80,10 @@ public class SetupFragment extends Fragment {
             ((TextView) item.row.findViewById(R.id.tv_setup_importance)).setText(item.importance);
             ((TextView) item.row.findViewById(R.id.tv_setup_reason)).setText(item.reason);
             View allow = item.row.findViewById(R.id.btn_setup_allow);
-            allow.setOnClickListener(v -> item.ask.run());
+            allow.setOnClickListener(v -> {
+                askedTitle = item.title;
+                item.ask.run();
+            });
             allow.setContentDescription(getString(R.string.setup_allow_item, getString(item.title)));
             list.addView(item.row);
         }
@@ -157,11 +162,22 @@ public class SetupFragment extends Fragment {
     }
 
     private void onAnswer() {
-        // Refused for good: Android did not even show its question. Only its settings page helps.
+        // Android did not even show its question. Either the user refused for good, or the app does not come
+        // from a store: since Android 15 such apps get no SMS until the user lifts the block in App info.
         if (asked != null && !has(requireContext(), asked) && !couldExplain && !shouldShowRequestPermissionRationale(asked)) {
-            openSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            explainAppInfo();
         }
         asked = null;
+    }
+
+    private void explainAppInfo() {
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.setup_blocked)
+                .setMessage(getString(R.string.setup_blocked_steps, getString(askedTitle)))
+                .setPositiveButton(R.string.setup_open_app_info,
+                        (dialog, which) -> openSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS))
+                .setNegativeButton(R.string.cancel, null)
+                .show();
     }
 
     private void openSettings(String action) {

@@ -186,6 +186,9 @@
     <string name="setup_title">SOS-এর জন্য প্রস্তুত হোন</string>
     <string name="setup_intro">কয়েকটি অনুমতি ছাড়া SOS কাজ করতে পারে না। সেটিংস থেকে যেকোনো সময় এগুলো বদলাতে পারবেন।</string>
     <string name="setup_ready">SOS-এর জন্য দরকারি সব অনুমতি দেওয়া আছে।</string>
+    <string name="setup_blocked">অ্যান্ড্রয়েড এখনো এর অনুমতি দিচ্ছে না</string>
+    <string name="setup_blocked_steps">১. নিচের বাটন চেপে অ্যাপের তথ্য খুলুন।\n\n২. ওপরে ⋮ চেপে “Allow restricted settings” বা “বিধিনিষেধযুক্ত সেটিংসের অনুমতি দিন” বেছে নিন। এটি না দেখলে এই ধাপ বাদ দিন।\n\n৩. “Permissions” বা “অনুমতি” চেপে “%1$s” চালু করুন।</string>
+    <string name="setup_open_app_info">অ্যাপের তথ্য খুলুন</string>
     <string name="setup_needed">প্রয়োজনীয়</string>
     <string name="setup_recommended">দিলে ভালো</string>
     <string name="setup_optional">ঐচ্ছিক</string>

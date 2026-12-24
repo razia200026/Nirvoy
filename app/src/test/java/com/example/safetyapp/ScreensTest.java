@@ -12,7 +12,9 @@ import android.app.Application;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.os.Looper;
+import android.provider.Settings;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -49,6 +51,7 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowActivity;
 import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowToast;
 
@@ -178,6 +181,22 @@ public class ScreensTest {
         View screen = open(new SetupFragment());
         assertEquals(View.GONE, setupButton(screen, R.string.setup_sms).getVisibility());
         assertEquals(View.VISIBLE, setupButton(screen, R.string.setup_location).getVisibility());
+    }
+
+    @Test
+    public void permissionThatAndroidBlocksIsExplained() {
+        View screen = open(new SetupFragment());
+        refuseSms(screen, true);
+        assertNull("the user just said no", ShadowDialog.getLatestDialog());
+
+        refuseSms(screen, false); // No question: so it is for SMS in apps that do not come from a store.
+        AlertDialog dialog = (AlertDialog) ShadowDialog.getLatestDialog();
+        String steps = ((TextView) dialog.findViewById(android.R.id.message)).getText().toString();
+        assertTrue(steps, steps.contains("“Allow restricted settings”") && steps.contains("“Text messages (SMS)”"));
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                shadowOf(host.get()).getNextStartedActivity().getAction());
     }
 
     @Test
@@ -321,6 +340,16 @@ public class ScreensTest {
         host.get().getSupportFragmentManager().beginTransaction().add(android.R.id.content, fragment).commitNow();
         shadowOf(Looper.getMainLooper()).idle();
         return fragment.requireView();
+    }
+
+    private void refuseSms(View setup, boolean wasAsked) {
+        shadowOf(app.getPackageManager()).setShouldShowRequestPermissionRationale(Manifest.permission.SEND_SMS, false);
+        setupButton(setup, R.string.setup_sms).performClick();
+        shadowOf(app.getPackageManager()).setShouldShowRequestPermissionRationale(Manifest.permission.SEND_SMS, wasAsked);
+        ShadowActivity.PermissionsRequest request = shadowOf(host.get()).getLastRequestedPermission();
+        host.get().onRequestPermissionsResult(request.requestCode, request.requestedPermissions,
+                new int[]{PackageManager.PERMISSION_DENIED});
+        shadowOf(Looper.getMainLooper()).idle();
     }
 
     private static void touch(View view, long ms) {
