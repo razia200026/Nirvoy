@@ -1,184 +1,156 @@
 package com.example.safetyapp;
 
-import android.Manifest;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageManager;
-import android.location.Location;
+import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
-import androidx.core.app.ActivityCompat;
+import android.os.SystemClock;
+import android.util.Log;
+
+import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
-import com.google.android.gms.location.FusedLocationProviderClient;
-import com.google.android.gms.location.LocationCallback;
-import com.google.android.gms.location.LocationRequest;
-import com.google.android.gms.location.LocationResult;
-import com.google.android.gms.location.LocationServices;
-import com.google.android.gms.location.Priority;
-import com.google.firebase.database.DatabaseReference;
-import com.google.firebase.database.FirebaseDatabase;
-import java.util.HashMap;
-import java.util.Map;
+import androidx.core.app.ServiceCompat;
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MutableLiveData;
 
-public class LocationTrackingService extends Service {
+import com.example.safetyapp.sos.LiveLocationSession;
+import com.example.safetyapp.sos.LocationFeed;
+import com.example.safetyapp.sos.Notifications;
+import com.example.safetyapp.sos.SosLocation;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 
+/** Location sharing started by hand: runs until the user stops it, for at most an hour. */
+public class LocationTrackingService extends Service implements LiveLocationSession.Listener {
+
+    private static final String TAG = "LocationTracking";
     private static final String CHANNEL_ID = "LocationTrackingChannel";
-    private static final int NOTIFICATION_ID = 1001;
+    private static final String ACTION_STOP = "stop";
+    private static final String EXTRA_SHARE_ID = "shareId";
+    private static final long INTERVAL_MS = 5_000;
+    private static final long MAX_DURATION_MS = 60 * 60_000;
 
-    private FusedLocationProviderClient fusedLocationProviderClient;
-    private LocationCallback locationCallback;
-    private DatabaseReference liveLocationRef;
-    private String shareId;
-    private Handler handler;
+    private static final MutableLiveData<Boolean> SHARING = new MutableLiveData<>(false);
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private LocationFeed locationFeed;
+    private LiveLocationSession livePage;
+    private long endsAt;
+
+    public static LiveData<Boolean> sharing() {
+        return SHARING;
+    }
+
+    /** Call from a visible screen. Returns the link to send to contacts. */
+    public static String start(Context context) {
+        String shareId = LiveLocationSession.newId();
+        context.startService(new Intent(context, LocationTrackingService.class)
+                .putExtra(EXTRA_SHARE_ID, shareId));
+        return LiveLocationSession.urlOf(shareId);
+    }
+
+    public static void stop(Context context) {
+        context.stopService(new Intent(context, LocationTrackingService.class));
+    }
 
     @Override
     public void onCreate() {
         super.onCreate();
-        fusedLocationProviderClient = LocationServices.getFusedLocationProviderClient(this);
-        liveLocationRef = FirebaseDatabase.getInstance().getReference("LiveLocations");
-        handler = new Handler(Looper.getMainLooper());
         createNotificationChannel();
+        locationFeed = new LocationFeed(this, this::onFix);
     }
 
     @Override
-    public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent != null) {
-            shareId = intent.getStringExtra("shareId");
-            String action = intent.getStringExtra("action");
-
-            if ("STOP".equals(action)) {
-                stopTracking();
-                return START_NOT_STICKY;
-            }
-
-            if (shareId != null) {
-                startForeground(NOTIFICATION_ID, createNotification());
-                startLocationTracking();
-
-                // Auto-stop after 1 hour
-                handler.postDelayed(this::stopTracking, 3600000);
-            }
+    public int onStartCommand(@Nullable Intent intent, int flags, int startId) {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (intent == null || ACTION_STOP.equals(intent.getAction()) || user == null) {
+            stopSelf();
+            return START_NOT_STICKY;
         }
-        return START_STICKY;
+        if (livePage != null) livePage.close();
+        try {
+            ServiceCompat.startForeground(this, Notifications.LOCATION_SHARE, createNotification(),
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                            ? ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION : 0);
+        } catch (RuntimeException e) { // Restarted in the background without "Allow all the time".
+            Log.e(TAG, "Not allowed to share the location now", e);
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        livePage = new LiveLocationSession(intent.getStringExtra(EXTRA_SHARE_ID), user.getUid(), this);
+        livePage.open();
+        locationFeed.start(INTERVAL_MS);
+        SHARING.setValue(true);
+        endsAt = SystemClock.elapsedRealtime() + MAX_DURATION_MS;
+        handler.removeCallbacksAndMessages(null);
+        handler.postDelayed(this::stopSelf, MAX_DURATION_MS);
+        return START_REDELIVER_INTENT; // If Android kills us, carry on with the same link.
     }
 
-    private void startLocationTracking() {
-        LocationRequest locationRequest = new LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 2000)
-                .setWaitForAccurateLocation(true)
-                .setMinUpdateIntervalMillis(1000)
-                .setMaxUpdateDelayMillis(3000)
-                .setMinUpdateDistanceMeters(1.0f)
-                .build();
-
-        locationCallback = new LocationCallback() {
-            @Override
-            public void onLocationResult(LocationResult locationResult) {
-                if (locationResult == null) return;
-
-                for (Location location : locationResult.getLocations()) {
-                    if (location.getAccuracy() <= 50.0f) {
-                        updateLocationToFirebase(location);
-                    }
-                }
-            }
-        };
-
-        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-            fusedLocationProviderClient.requestLocationUpdates(locationRequest, locationCallback, Looper.getMainLooper());
-        }
+    private void onFix(SosLocation fix) {
+        // The timer above stands still while the phone sleeps.
+        if (SystemClock.elapsedRealtime() >= endsAt) stopSelf();
+        else livePage.publish(fix);
     }
 
-    private void updateLocationToFirebase(Location location) {
-        if (shareId == null) return;
-
-        Map<String, Object> locationData = new HashMap<>();
-        locationData.put("latitude", location.getLatitude());
-        locationData.put("longitude", location.getLongitude());
-        locationData.put("accuracy", location.getAccuracy());
-        locationData.put("timestamp", System.currentTimeMillis());
-        locationData.put("speed", location.hasSpeed() ? location.getSpeed() : 0);
-        locationData.put("bearing", location.hasBearing() ? location.getBearing() : 0);
-        locationData.put("altitude", location.hasAltitude() ? location.getAltitude() : 0);
-        locationData.put("provider", location.getProvider());
-
-        liveLocationRef.child(shareId).child("currentLocation").setValue(locationData);
-        liveLocationRef.child(shareId).child("locationHistory").push().setValue(locationData);
+    @Override
+    public void onLiveOpened(String url) {
     }
 
-    private void stopTracking() {
-        if (locationCallback != null) {
-            fusedLocationProviderClient.removeLocationUpdates(locationCallback);
-        }
+    @Override
+    public void onLivePublished() {
+    }
 
-        if (handler != null) {
-            handler.removeCallbacksAndMessages(null);
-        }
-
-        if (shareId != null) {
-            liveLocationRef.child(shareId).child("isActive").setValue(false);
-            liveLocationRef.child(shareId).child("endTime").setValue(System.currentTimeMillis());
-            // Delete location history immediately to save space
-            liveLocationRef.child(shareId).child("locationHistory").removeValue();
-        }
-
-        stopForeground(true);
+    @Override
+    public void onLiveFailed() {
         stopSelf();
     }
 
+    @Override
+    public void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
+        locationFeed.stop();
+        if (livePage != null) livePage.close();
+        SHARING.setValue(false);
+        super.onDestroy();
+    }
+
+    @Nullable
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+
     private Notification createNotification() {
-        Intent notificationIntent = new Intent(this, LiveLocation.class);
-        PendingIntent pendingIntent = PendingIntent.getActivity(this, 0, notificationIntent, PendingIntent.FLAG_IMMUTABLE);
-
-        Intent stopIntent = new Intent(this, LocationTrackingService.class);
-        stopIntent.putExtra("action", "STOP");
-        stopIntent.putExtra("shareId", shareId);
-        PendingIntent stopPendingIntent = PendingIntent.getService(this, 0, stopIntent, PendingIntent.FLAG_IMMUTABLE);
-
+        PendingIntent open = PendingIntent.getActivity(this, 0,
+                new Intent(this, LiveLocation.class), PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent stop = PendingIntent.getService(this, 0,
+                new Intent(this, LocationTrackingService.class).setAction(ACTION_STOP),
+                PendingIntent.FLAG_IMMUTABLE);
         return new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setContentTitle("Live Location Sharing")
                 .setContentText("Sharing your location with emergency contacts")
                 .setSmallIcon(R.drawable.ic_location)
-                .setContentIntent(pendingIntent)
-                .addAction(R.drawable.ic_stop_24, "Stop Sharing", stopPendingIntent)
+                .setContentIntent(open)
+                .addAction(R.drawable.ic_stop_24, "Stop Sharing", stop)
                 .setOngoing(true)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .build();
     }
 
     private void createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel channel = new NotificationChannel(
-                    CHANNEL_ID,
-                    "Location Tracking",
-                    NotificationManager.IMPORTANCE_HIGH
-            );
-            channel.setDescription("Keeps location tracking active in background");
-            NotificationManager manager = getSystemService(NotificationManager.class);
-            if (manager != null) {
-                manager.createNotificationChannel(channel);
-            }
-        }
-    }
-
-    @Override
-    public IBinder onBind(Intent intent) {
-        return null;
-    }
-
-    @Override
-    public void onDestroy() {
-        super.onDestroy();
-        if (locationCallback != null) {
-            fusedLocationProviderClient.removeLocationUpdates(locationCallback);
-        }
-        if (handler != null) {
-            handler.removeCallbacksAndMessages(null);
-        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "Location Tracking",
+                NotificationManager.IMPORTANCE_HIGH);
+        channel.setDescription("Keeps location tracking active in background");
+        getSystemService(NotificationManager.class).createNotificationChannel(channel);
     }
 }

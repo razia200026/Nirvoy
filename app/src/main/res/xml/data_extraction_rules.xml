@@ -4,16 +4,15 @@
    for details.
 -->
 <data-extraction-rules>
+    <!-- Contacts' numbers, last position and a running SOS: these belong to this phone only -->
     <cloud-backup>
+        <exclude domain="sharedpref" path="sos_store.xml"/>
         <!-- TODO: Use <include> and <exclude> to control what is backed up.
         <include .../>
         <exclude .../>
         -->
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <exclude domain="sharedpref" path="sos_store.xml"/>
     </device-transfer>
-    -->
 </data-extraction-rules>

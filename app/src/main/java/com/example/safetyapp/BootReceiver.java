@@ -1,50 +1,56 @@
 package com.example.safetyapp;
 
+import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.os.Build;
 import android.util.Log;
 
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
+import androidx.core.content.ContextCompat;
+
+import com.example.safetyapp.sos.Notifications;
+import com.example.safetyapp.sos.SosService;
+
+/** Turns protection back on after a restart of the phone or an update of the app. */
 public class BootReceiver extends BroadcastReceiver {
 
     private static final String TAG = "BootReceiver";
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) {
-            Log.d(TAG, "Device booted - checking if voice detection is enabled");
+        String action = intent.getAction();
+        if (!Intent.ACTION_BOOT_COMPLETED.equals(action)
+                && !Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) return;
 
-            // Check if voice detection is enabled in settings
-            SharedPreferences prefs = context.getSharedPreferences("AppSettingsPrefs", Context.MODE_PRIVATE);
-            boolean voiceDetectionEnabled = prefs.getBoolean("voice_detection", false);
+        SosService.refresh(context);
 
-            if (voiceDetectionEnabled) {
-                // Check if RECORD_AUDIO permission is granted (required for Android 14+)
-                if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
-                        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                    Log.w(TAG, "Voice detection enabled but RECORD_AUDIO permission not granted - cannot start service");
-                    return;
-                }
+        if (!context.getSharedPreferences(SosService.SETTINGS, Context.MODE_PRIVATE)
+                .getBoolean("voice_detection", false)) return;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            ContextCompat.startForegroundService(context, new Intent(context, VoiceDetectionService.class));
+        } else {
+            // Since Android 11 a service started here cannot hear anything. Only the user can
+            // bring the microphone back, by opening the app.
+            showVoicePaused(context);
+        }
+    }
 
-                Log.d(TAG, "Voice detection enabled - starting VoiceDetectionService");
-
-                try {
-                    Intent serviceIntent = new Intent(context, VoiceDetectionService.class);
-
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        context.startForegroundService(serviceIntent);
-                    } else {
-                        context.startService(serviceIntent);
-                    }
-                    Log.d(TAG, "VoiceDetectionService started successfully on boot");
-                } catch (Exception e) {
-                    Log.e(TAG, "Failed to start VoiceDetectionService on boot", e);
-                }
-            } else {
-                Log.d(TAG, "Voice detection disabled - not starting service");
-            }
+    private void showVoicePaused(Context context) {
+        try {
+            NotificationManagerCompat.from(context).notify(Notifications.VOICE_PAUSED,
+                    new NotificationCompat.Builder(context, Notifications.CHANNEL_GUARD)
+                            .setSmallIcon(R.drawable.ic_microphone)
+                            .setContentTitle(context.getString(R.string.voice_paused_title))
+                            .setContentText(context.getString(R.string.voice_paused_text))
+                            .setContentIntent(PendingIntent.getActivity(context, 0,
+                                    new Intent(context, MainActivity.class), PendingIntent.FLAG_IMMUTABLE))
+                            .setAutoCancel(true)
+                            .build());
+        } catch (SecurityException e) {
+            Log.w(TAG, "Notifications are not allowed", e);
         }
     }
 }

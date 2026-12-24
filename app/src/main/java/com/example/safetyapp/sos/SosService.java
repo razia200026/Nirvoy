@@ -1,0 +1,469 @@
+package com.example.safetyapp.sos;
+
+import android.annotation.SuppressLint;
+import android.app.Notification;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.ServiceInfo;
+import android.media.AudioAttributes;
+import android.os.BatteryManager;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.util.Log;
+
+import androidx.annotation.Nullable;
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.ServiceCompat;
+import androidx.core.content.ContextCompat;
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MutableLiveData;
+
+import com.example.safetyapp.MainActivity;
+import com.example.safetyapp.R;
+import com.example.safetyapp.VideoRecordingService;
+import com.example.safetyapp.sos.SosState.Phase;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+
+/**
+ * The one place an SOS happens. Between emergencies it watches for shakes and power-button
+ * presses; every trigger in the app ends up in {@link #trigger}. The countdown and sending run
+ * here and not in the screen, so the alert goes out even if the screen cannot be shown.
+ */
+public class SosService extends Service
+        implements SosEngine.Host, SmsGateway.Listener, LiveLocationSession.Listener {
+
+    public static final String SETTINGS = "AppSettingsPrefs";
+    public static final String SETTING_SHAKES = "shake_count_threshold";
+    public static final String SETTING_PRESSES = "power_press_count";
+    public static final int DEFAULT_COUNT = 3;
+
+    private static final String TAG = "SosService";
+    private static final String ACTION_REFRESH = "refresh";
+    private static final String ACTION_TRIGGER = "trigger";
+    private static final String ACTION_CANCEL = "cancel";
+    private static final String ACTION_SEND_NOW = "send_now";
+    private static final String ACTION_STOP = "stop";
+    private static final String EXTRA_TRIGGER = "trigger";
+
+    private static final long FAST_LOCATION_MS = 5_000;
+    private static final long SLOW_LOCATION_MS = 30_000;
+    /** After this long, saving battery matters more than following every step. */
+    private static final long FAST_LOCATION_PERIOD_MS = 15 * 60_000;
+
+    private static final MutableLiveData<SosState> STATE = new MutableLiveData<>(SosState.IDLE);
+    private static boolean running;
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable slowDownLocation = this::slowDownLocation;
+    private SosEngine engine;
+    private SosStore store;
+    private SmsGateway sms;
+    private TriggerSensors sensors;
+    private LocationFeed locationFeed;
+    private LiveLocationSession livePage;
+    private PowerManager.WakeLock wakeLock;
+    private SosState shown = SosState.IDLE;
+    private String shownText;
+
+    public static LiveData<SosState> state() {
+        return STATE;
+    }
+
+    /** Starts an SOS, whatever the reason. Ignored while one is already running. */
+    public static void trigger(Context context, SosTrigger trigger) {
+        send(context, new Intent(ACTION_TRIGGER).putExtra(EXTRA_TRIGGER, trigger.name()));
+    }
+
+    public static void cancel(Context context) {
+        send(context, new Intent(ACTION_CANCEL));
+    }
+
+    public static void sendNow(Context context) {
+        send(context, new Intent(ACTION_SEND_NOW));
+    }
+
+    public static void stop(Context context) {
+        send(context, new Intent(ACTION_STOP));
+    }
+
+    /**
+     * Call when settings, login or permissions may have changed, and when one of our screens
+     * becomes visible: Android allows more from then on, such as using the location.
+     */
+    public static void refresh(Context context) {
+        boolean wasInterrupted = SosStore.get(context).activeSos(System.currentTimeMillis()) != null;
+        if (running || wasInterrupted || wantsGuard(context)) send(context, new Intent(ACTION_REFRESH));
+    }
+
+    private static void send(Context context, Intent intent) {
+        intent.setClass(context, SosService.class);
+        if (running) context.startService(intent);
+        else ContextCompat.startForegroundService(context, intent);
+    }
+
+    private static boolean wantsGuard(Context context) {
+        SharedPreferences settings = context.getSharedPreferences(SETTINGS, MODE_PRIVATE);
+        return SosStore.get(context).hasUser() && (settings.getInt(SETTING_SHAKES, DEFAULT_COUNT) > 0
+                || settings.getInt(SETTING_PRESSES, DEFAULT_COUNT) > 0);
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        running = true;
+        store = SosStore.get(this);
+        engine = new SosEngine(this);
+        sms = new SmsGateway(this, this);
+        sensors = new TriggerSensors(this, this::startSos);
+        locationFeed = new LocationFeed(this, this::onFix);
+        wakeLock = getSystemService(PowerManager.class)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SafetyApp::Sos");
+        wakeLock.setReferenceCounted(false);
+
+        SosEngine.Saved interrupted = store.activeSos(now());
+        if (interrupted != null) {
+            Log.w(TAG, "Resuming an SOS that was interrupted");
+            useLastLocation();
+            engine.resume(interrupted);
+        }
+    }
+
+    @Override
+    public int onStartCommand(@Nullable Intent intent, int flags, int startId) {
+        showInForeground();
+        String action = intent == null ? ACTION_REFRESH : String.valueOf(intent.getAction());
+        switch (action) {
+            case ACTION_TRIGGER:
+                startSos(SosTrigger.valueOf(intent.getStringExtra(EXTRA_TRIGGER)));
+                break;
+            case ACTION_CANCEL:
+                engine.cancel();
+                break;
+            case ACTION_SEND_NOW:
+                engine.sendNow();
+                break;
+            case ACTION_STOP:
+                engine.stop();
+                break;
+            default:
+                if (engine.phase() != Phase.IDLE) startLocating();
+                if (engine.state().needsSmsPermission() && SmsGateway.isAllowed(this)) engine.retryNow();
+        }
+        applyGuard();
+        return START_STICKY;
+    }
+
+    @Override
+    public void onDestroy() {
+        running = false;
+        sensors.apply(0, 0);
+        locationFeed.stop();
+        sms.close();
+        handler.removeCallbacksAndMessages(null);
+        wakeLock.release();
+        super.onDestroy();
+    }
+
+    @Nullable
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+
+    private void startSos(SosTrigger trigger) {
+        if (engine.phase() != Phase.IDLE) {
+            // Not for a shake: that could cover the dialer in the middle of a call to 999.
+            if (trigger == SosTrigger.BUTTON) openScreen();
+            return;
+        }
+        Log.i(TAG, "SOS triggered: " + trigger);
+        useLastLocation();
+        engine.trigger(trigger, store.profile());
+    }
+
+    /** Follows the settings, and shuts the service down when there is nothing left to do. */
+    private void applyGuard() {
+        SharedPreferences settings = getSharedPreferences(SETTINGS, MODE_PRIVATE);
+        boolean signedIn = store.hasUser();
+        sensors.apply(signedIn ? settings.getInt(SETTING_SHAKES, DEFAULT_COUNT) : 0,
+                signedIn ? settings.getInt(SETTING_PRESSES, DEFAULT_COUNT) : 0);
+        updateWakeLock();
+        if (engine.phase() == Phase.IDLE && !wantsGuard(this)) {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
+            stopSelf();
+        }
+    }
+
+    // No time limit: shake detection would silently stop working once it ran out.
+    @SuppressLint("WakelockTimeout")
+    private void updateWakeLock() {
+        if (engine.phase() != Phase.IDLE || sensors.needsProcessorAwake()) wakeLock.acquire();
+        else wakeLock.release();
+    }
+
+    // --- What the engine asks for ---
+
+    @Override
+    public long now() {
+        return System.currentTimeMillis();
+    }
+
+    @Override
+    public void schedule(Runnable task, long delayMs) {
+        handler.postDelayed(task, delayMs);
+    }
+
+    @Override
+    public void unschedule(Runnable task) {
+        handler.removeCallbacks(task);
+    }
+
+    @Override
+    public void sendSms(int token, String phone, String text) {
+        sms.send(token, phone, text);
+    }
+
+    @Override
+    public boolean hasMobileService() {
+        return sms.hasMobileService();
+    }
+
+    @Override
+    public int batteryPercent() {
+        int percent = getSystemService(BatteryManager.class)
+                .getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
+        return percent >= 0 && percent <= 100 ? percent : -1;
+    }
+
+    @Override
+    public void openLiveLink() {
+        try {
+            FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+            if (user == null) throw new IllegalStateException("Not signed in");
+            String shareId = store.activeShareId(); // Set only when an interrupted SOS is resumed.
+            if (shareId == null) {
+                shareId = LiveLocationSession.newId();
+                store.setActiveShareId(shareId);
+            }
+            livePage = new LiveLocationSession(shareId, user.getUid(), this);
+            livePage.open();
+        } catch (RuntimeException e) { // The live page is an extra. It must never stop an SOS.
+            Log.e(TAG, "No live page for this SOS", e);
+            handler.post(engine::onLiveLinkFailed);
+        }
+    }
+
+    @Override
+    public void onChanged(SosState state) {
+        SosState before = shown;
+        shown = state;
+        STATE.setValue(state);
+        store.setActiveSos(engine.save(), now());
+
+        if (state.phase == Phase.IDLE) {
+            onSosEnded();
+            return;
+        }
+        if (before.phase == Phase.IDLE) {
+            updateWakeLock();
+            startLocating();
+        }
+        if (state.phase != before.phase) {
+            showInForeground();
+            if (before.phase == Phase.IDLE) openScreen();
+        } else if (state.phase == Phase.ACTIVE && !activeText(state).equals(shownText)) {
+            getSystemService(NotificationManager.class).notify(Notifications.SOS, sosNotification(state));
+        }
+        if (state.secondsLeft != before.secondsLeft) vibrate();
+    }
+
+    private void onSosEnded() {
+        handler.removeCallbacks(slowDownLocation);
+        locationFeed.stop();
+        if (livePage != null) livePage.close();
+        livePage = null;
+        VideoRecordingService.stop(this);
+        if (wantsGuard(this)) showInForeground();
+        applyGuard();
+    }
+
+    // --- Results that go back to the engine ---
+
+    @Override
+    public void onSmsSent(int token) {
+        engine.onSmsSent(token);
+    }
+
+    @Override
+    public void onSmsDelivered(int token) {
+        engine.onSmsDelivered(token);
+    }
+
+    @Override
+    public void onSmsFailed(int token, boolean noPermission) {
+        engine.onSmsFailed(token, noPermission);
+    }
+
+    @Override
+    public void onLiveOpened(String url) {
+        engine.onLiveLinkReady(url);
+    }
+
+    @Override
+    public void onLivePublished() {
+        engine.onLivePosition();
+    }
+
+    @Override
+    public void onLiveFailed() {
+        engine.onLiveLinkFailed();
+    }
+
+    private void onFix(SosLocation fix) {
+        store.setLastLocation(fix);
+        engine.onLocation(fix);
+        if (livePage != null) livePage.publish(fix);
+    }
+
+    private void useLastLocation() {
+        SosLocation last = store.lastLocation();
+        if (last != null) engine.onLocation(last);
+    }
+
+    // --- Phone ---
+
+    private void slowDownLocation() {
+        locationFeed.start(SLOW_LOCATION_MS);
+    }
+
+    private void startLocating() {
+        locationFeed.start(FAST_LOCATION_MS);
+        handler.removeCallbacks(slowDownLocation);
+        handler.postDelayed(slowDownLocation, FAST_LOCATION_PERIOD_MS);
+    }
+
+    private void vibrate() {
+        if (!getSharedPreferences(SETTINGS, MODE_PRIVATE).getBoolean("vibration", true)) return;
+        Vibrator vibrator = getSystemService(Vibrator.class);
+        if (vibrator == null) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            vibrator.vibrate(VibrationEffect.createOneShot(100, VibrationEffect.DEFAULT_AMPLITUDE),
+                    new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build());
+        } else {
+            vibrator.vibrate(100);
+        }
+    }
+
+    /** Works if we are visible or may display over other apps. Otherwise the notification does it. */
+    private void openScreen() {
+        try {
+            startActivity(new Intent(this, SosActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (RuntimeException e) {
+            Log.w(TAG, "SOS screen not opened directly", e);
+        }
+    }
+
+    private void showInForeground() {
+        SosState state = engine.state();
+        boolean isSos = state.phase != Phase.IDLE;
+        int id = isSos ? Notifications.SOS : Notifications.GUARD;
+        Notification notification = isSos ? sosNotification(state) : guardNotification();
+        int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+                ? ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE : 0;
+        if (isSos && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && LocationFeed.isAllowed(this)) {
+            try {
+                ServiceCompat.startForeground(this, id, notification,
+                        type | ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+                return;
+            } catch (RuntimeException e) {
+                // Android 14+ without "Allow all the time". The SOS screen calls refresh() once it
+                // is visible, and then this succeeds.
+                Log.w(TAG, "Location not available in the background yet", e);
+            }
+        }
+        try {
+            ServiceCompat.startForeground(this, id, notification, type);
+        } catch (RuntimeException e) {
+            Log.e(TAG, "Continuing without a foreground service", e);
+        }
+    }
+
+    // --- Notifications ---
+
+    private Notification guardNotification() {
+        SharedPreferences settings = getSharedPreferences(SETTINGS, MODE_PRIVATE);
+        int shakes = settings.getInt(SETTING_SHAKES, DEFAULT_COUNT);
+        int presses = settings.getInt(SETTING_PRESSES, DEFAULT_COUNT);
+        String text;
+        if (store.contacts().isEmpty()) {
+            text = getString(R.string.guard_no_contacts);
+        } else if (shakes > 0 && presses > 0) {
+            text = getString(R.string.guard_both, shakes, presses);
+        } else if (shakes > 0) {
+            text = getString(R.string.guard_shake, shakes);
+        } else {
+            text = getString(R.string.guard_power, presses);
+        }
+        return new NotificationCompat.Builder(this, Notifications.CHANNEL_GUARD)
+                .setSmallIcon(R.drawable.ic_sos)
+                .setContentTitle(getString(R.string.guard_title))
+                .setContentText(text)
+                .setContentIntent(PendingIntent.getActivity(this, 0,
+                        new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE))
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setOngoing(true)
+                .build();
+    }
+
+    private Notification sosNotification(SosState state) {
+        PendingIntent screen = PendingIntent.getActivity(this, 1,
+                new Intent(this, SosActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_IMMUTABLE);
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, Notifications.CHANNEL_SOS)
+                .setSmallIcon(R.drawable.ic_sos)
+                .setContentIntent(screen)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                // Android 12+ may otherwise hold it back for 10 seconds, and the SOS screen with it.
+                .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+                .setOnlyAlertOnce(true)
+                .setOngoing(true);
+        if (state.phase == Phase.COUNTDOWN) {
+            return builder.setContentTitle(getString(R.string.sos_sending_title))
+                    .setContentText(getString(R.string.sos_countdown_hint))
+                    .setWhen(now() + state.secondsLeft * 1000L)
+                    .setUsesChronometer(true)
+                    .setChronometerCountDown(true)
+                    .setFullScreenIntent(screen, true)
+                    .addAction(R.drawable.ic_cancel, getString(R.string.sos_cancel), action(ACTION_CANCEL))
+                    .addAction(R.drawable.ic_send, getString(R.string.sos_send_now), action(ACTION_SEND_NOW))
+                    .build();
+        }
+        shownText = activeText(state);
+        return builder.setContentTitle(getString(R.string.sos_active_title))
+                .setContentText(shownText)
+                .build();
+    }
+
+    private String activeText(SosState state) {
+        if (state.people.isEmpty()) return getString(R.string.sos_no_contacts);
+        if (state.needsSmsPermission()) return getString(R.string.sos_needs_sms_permission);
+        return getString(R.string.sos_alerted_count, state.alertedCount(), state.people.size());
+    }
+
+    private PendingIntent action(String action) {
+        return PendingIntent.getService(this, 0, new Intent(action).setClass(this, SosService.class),
+                PendingIntent.FLAG_IMMUTABLE);
+    }
+}

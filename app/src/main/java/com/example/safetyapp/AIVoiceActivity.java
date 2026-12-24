@@ -11,7 +11,6 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.PowerManager;
 import android.util.Log;
 import android.view.View;
 import android.view.animation.Animation;
@@ -25,9 +24,10 @@ import android.widget.Toast;
 
 import androidx.core.app.ActivityCompat;
 
-import com.example.safetyapp.helper.EmergencyMessageHelper;
 import com.example.safetyapp.helper.PersonalizedVoiceHelper;
 import com.example.safetyapp.helper.EmergencyPhraseDetector;
+import com.example.safetyapp.sos.SosService;
+import com.example.safetyapp.sos.SosTrigger;
 
 import org.tensorflow.lite.Interpreter;
 
@@ -48,12 +48,10 @@ import com.google.firebase.database.FirebaseDatabase;
 public class AIVoiceActivity extends BaseActivity {
 
     // Audio configuration
-    private static final int LOCATION_PERMISSION_CODE = 1004;
     private static final int SAMPLE_RATE = 16000;
     private static final int DURATION_MS = 975;
     private static final int BUFFER_SIZE = SAMPLE_RATE * DURATION_MS / 1000;
     private static final int AUDIO_PERMISSION_CODE = 1002;
-    private static final int SMS_PERMISSION_CODE = 1003;
     // Detection thresholds - STRICT to avoid normal voice triggering
     private static final float SCREAM_THRESHOLD = 0.5f;  // 50% distress detection threshold
     private static final float MIN_VERIFY_RMS = 0.08f;  // Minimum loudness for verification
@@ -78,7 +76,6 @@ public class AIVoiceActivity extends BaseActivity {
     private int positiveCount = 0;
     private boolean isInCooldown = false;
     private Handler mainHandler = new Handler(Looper.getMainLooper());
-    private PowerManager.WakeLock wakeLock;
     // UI elements
     private TextView tvStatus;
     private ProgressBar progressBar;
@@ -114,13 +111,6 @@ public class AIVoiceActivity extends BaseActivity {
 
         // Check if voice is enrolled
         updateEnrollmentStatus();
-
-        // Initialize wake lock
-        PowerManager powerManager = (PowerManager) getSystemService(POWER_SERVICE);
-        wakeLock = powerManager.newWakeLock(
-                PowerManager.PARTIAL_WAKE_LOCK,
-                "SafetyApp::VoiceDetection"
-        );
 
         // Check permission status from settings
         SharedPreferences prefs = getSharedPreferences("AppSettingsPrefs", MODE_PRIVATE);
@@ -446,101 +436,8 @@ public class AIVoiceActivity extends BaseActivity {
     }
 
     private void triggerEmergency() {
-        Log.i("EMERGENCY_TRIGGER", "=== Emergency triggered! Starting emergency protocol ===");
-
-        // Acquire wake lock to keep device awake during emergency
-        if (!wakeLock.isHeld()) {
-            wakeLock.acquire(COOLDOWN_PERIOD);
-            Log.i("EMERGENCY_TRIGGER", "Wake lock acquired");
-        }
-
-        // Note: Cooldown is now managed in keyword detection callback
-        // No need to set it again here
-
-        // Check if user is authenticated (using BaseActivity's mAuth)
-        if (mAuth.getCurrentUser() == null) {
-            Log.e("EMERGENCY_TRIGGER", "User not authenticated - cannot send emergency");
-            runOnUiThread(() -> {
-                Toast.makeText(this, "⚠️ User not authenticated - please log in", Toast.LENGTH_LONG).show();
-                tvStatus.setText("❌ Cooldown active (not authenticated)");
-            });
-            return;
-        }
-
-        Log.i("EMERGENCY_TRIGGER", "User authenticated: " + mAuth.getCurrentUser().getEmail());
-
-        // Check SMS permission
-        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS)
-                != PackageManager.PERMISSION_GRANTED) {
-            Log.w("EMERGENCY_TRIGGER", "SMS permission not granted - requesting now");
-            ActivityCompat.requestPermissions(this,
-                    new String[]{Manifest.permission.SEND_SMS},
-                    SMS_PERMISSION_CODE);
-            runOnUiThread(() -> {
-                Toast.makeText(this, "⚠️ Please grant SMS permission to send emergency alerts", Toast.LENGTH_LONG).show();
-                tvStatus.setText("⏳ Requesting SMS permission...");
-            });
-            return;
-        }
-
-        Log.i("EMERGENCY_TRIGGER", "SMS permission granted");
-
-        // Check location permission (needed for EmergencyMessageHelper)
-        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
-                != PackageManager.PERMISSION_GRANTED) {
-            Log.w("EMERGENCY_TRIGGER", "Location permission not granted - requesting now");
-            ActivityCompat.requestPermissions(this,
-                    new String[]{Manifest.permission.ACCESS_FINE_LOCATION},
-                    LOCATION_PERMISSION_CODE);
-            runOnUiThread(() -> {
-                Toast.makeText(this, "⚠️ Please grant location permission to send location in emergency", Toast.LENGTH_LONG).show();
-                tvStatus.setText("⏳ Requesting location permission...");
-            });
-            return;
-        }
-
-        Log.i("EMERGENCY_TRIGGER", "Location permission granted");
-
-        // All checks passed - trigger emergency EXACTLY like SHAKE trigger
-        Log.i("EMERGENCY_TRIGGER", "All permissions granted - triggering EXACTLY like shake trigger");
-
-        runOnUiThread(() -> {
-            Toast.makeText(this, "🚨 KEYWORD DETECTED! Starting emergency protocol...", Toast.LENGTH_LONG).show();
-            tvStatus.setText("🚨 Emergency keyword detected!\nStarting SOS...");
-        });
-
-        // Start Evidence Recording (same as shake)
-        try {
-            Intent evidenceIntent = new Intent(this, EvidenceRecordingActivity.class);
-            evidenceIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(evidenceIntent);
-            Log.i("EMERGENCY_TRIGGER", "Evidence recording started");
-        } catch (Exception e) {
-            Log.e("EMERGENCY_TRIGGER", "Failed to start evidence recording", e);
-        }
-
-        // Show popup countdown and send message (EXACTLY like shake trigger)
-        try {
-            Intent sosIntent = new Intent(this, PopupCountdownActivity.class);
-            sosIntent.putExtra("method", "sms");
-            sosIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(sosIntent);
-
-            Log.i("EMERGENCY_TRIGGER", "✅ PopupCountdownActivity started - will send SMS with live location after countdown!");
-
-            runOnUiThread(() -> {
-                tvStatus.setText("✅ Emergency triggered!\nCountdown popup shown\n⏳ Cooldown: 30s");
-            });
-
-        } catch (Exception e) {
-            Log.e("EMERGENCY_TRIGGER", "Failed to start PopupCountdownActivity", e);
-            e.printStackTrace();
-
-            runOnUiThread(() -> {
-                Toast.makeText(this, "❌ Failed to trigger emergency: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                tvStatus.setText("⚠️ Failed to start countdown\n⏳ Cooldown: 30s");
-            });
-        }
+        tvStatus.setText("🚨 Emergency keyword detected!\nStarting SOS...");
+        SosService.trigger(this, SosTrigger.VOICE);
     }
 
     private ByteBuffer loadModelFile(String modelName) throws IOException {
@@ -570,28 +467,6 @@ public class AIVoiceActivity extends BaseActivity {
             } else {
                 Toast.makeText(this, "Microphone permission denied - Voice detection disabled", Toast.LENGTH_SHORT).show();
                 tvStatus.setText("❌ Microphone permission denied");
-            }
-        } else if (requestCode == SMS_PERMISSION_CODE) {
-            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                // SMS permission granted, check location permission
-                if (ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
-                        != PackageManager.PERMISSION_GRANTED) {
-                    ActivityCompat.requestPermissions(this,
-                            new String[]{Manifest.permission.ACCESS_FINE_LOCATION},
-                            LOCATION_PERMISSION_CODE);
-                } else {
-                    // Both permissions granted, trigger emergency
-                    triggerEmergency();
-                }
-            } else {
-                Toast.makeText(this, "SMS permission denied", Toast.LENGTH_SHORT).show();
-            }
-        } else if (requestCode == LOCATION_PERMISSION_CODE) {
-            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                // Location permission granted, trigger emergency
-                triggerEmergency();
-            } else {
-                Toast.makeText(this, "Location permission denied", Toast.LENGTH_SHORT).show();
             }
         }
     }
@@ -751,6 +626,5 @@ public class AIVoiceActivity extends BaseActivity {
         }
         if (yamnetInterpreter != null) yamnetInterpreter.close();
         if (screamClassifierInterpreter != null) screamClassifierInterpreter.close();
-        if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
     }
 }

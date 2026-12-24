@@ -1,457 +1,290 @@
 package com.example.safetyapp;
 
+import android.Manifest;
+import android.annotation.SuppressLint;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
-import android.app.Service;
 import android.content.ContentValues;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ServiceInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
-import android.os.PowerManager;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.provider.MediaStore;
 import android.util.Log;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.camera.core.CameraSelector;
 import androidx.camera.lifecycle.ProcessCameraProvider;
 import androidx.camera.video.FallbackStrategy;
+import androidx.camera.video.FileOutputOptions;
 import androidx.camera.video.MediaStoreOutputOptions;
+import androidx.camera.video.PendingRecording;
 import androidx.camera.video.Quality;
 import androidx.camera.video.QualitySelector;
 import androidx.camera.video.Recorder;
 import androidx.camera.video.Recording;
 import androidx.camera.video.VideoCapture;
 import androidx.camera.video.VideoRecordEvent;
-import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationCompat;
+import androidx.core.app.ServiceCompat;
 import androidx.core.content.ContextCompat;
 import androidx.lifecycle.LifecycleService;
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MutableLiveData;
 
 import com.google.common.util.concurrent.ListenableFuture;
-import com.example.safetyapp.helper.VideoUploadHelper;
 
+import java.io.File;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
+/** Records up to 60 seconds of evidence, also with the screen off. The video stays on the phone. */
 public class VideoRecordingService extends LifecycleService {
+
+    public enum Status { IDLE, RECORDING, SAVED, FAILED }
 
     private static final String TAG = "VideoRecordingService";
     private static final String CHANNEL_ID = "VideoRecordingChannel";
+    private static final String ACTION_STOP = "stop";
     private static final int NOTIFICATION_ID = 2001;
-    private static final int RECORD_DURATION_MS = 60000; // 60 seconds
+    private static final int SAVED_NOTIFICATION_ID = 2002;
+    private static final int RECORD_DURATION_MS = 60_000;
+    /** Time to finish writing the file after the recording has stopped. */
+    private static final int FINISH_MS = 5_000;
 
-    private VideoCapture<Recorder> videoCapture;
-    private Recording currentRecording;
-    private Handler handler;
-    private Uri savedVideoUri;
-    private long recordingStartTime = 0;
+    private static final MutableLiveData<Status> STATUS = new MutableLiveData<>(Status.IDLE);
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
     private PowerManager.WakeLock wakeLock;
-    private boolean isUploading = false;
+    private Recording recording;
+    private boolean started;
+    private boolean stopping;
+
+    public static LiveData<Status> status() {
+        return STATUS;
+    }
+
+    /**
+     * Call this while one of our screens is visible: Android 14+ refuses the camera otherwise.
+     * Returns false if recording cannot start.
+     */
+    public static boolean start(Context context) {
+        if (!isAllowed(context, Manifest.permission.CAMERA)) {
+            STATUS.setValue(Status.FAILED);
+            return false;
+        }
+        try {
+            // Not startForegroundService: if Android then refused the camera, it would also crash
+            // the app, and a running SOS with it.
+            context.startService(new Intent(context, VideoRecordingService.class));
+            return true;
+        } catch (IllegalStateException e) {
+            Log.e(TAG, "Not visible, so not allowed to record", e);
+            STATUS.setValue(Status.FAILED);
+            return false;
+        }
+    }
+
+    public static void stop(Context context) {
+        if (STATUS.getValue() == Status.RECORDING) {
+            context.startService(new Intent(context, VideoRecordingService.class).setAction(ACTION_STOP));
+        }
+    }
+
+    private static boolean isAllowed(Context context, String permission) {
+        return ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED;
+    }
 
     @Override
     public void onCreate() {
         super.onCreate();
-        android.util.Log.i(TAG, "========================================");
-        android.util.Log.i(TAG, "VideoRecordingService onCreate() called");
-        android.util.Log.i(TAG, "========================================");
-
-        handler = new Handler(Looper.getMainLooper());
         createNotificationChannel();
-
-        // Acquire wake lock to keep service running even when screen is off
-        // Extended to 5 minutes to allow for video upload after recording
-        PowerManager powerManager = (PowerManager) getSystemService(POWER_SERVICE);
-        wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SafetyApp::VideoRecording");
-        wakeLock.acquire(300000); // Hold for 5 minutes (60s recording + upload time)
-        android.util.Log.i(TAG, "✅ Wake lock acquired - service will stay active");
+        wakeLock = getSystemService(PowerManager.class)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SafetyApp::VideoRecording");
+        wakeLock.acquire(RECORD_DURATION_MS + 30_000);
     }
 
     @Override
-    public int onStartCommand(Intent intent, int flags, int startId) {
+    public int onStartCommand(@Nullable Intent intent, int flags, int startId) {
         super.onStartCommand(intent, flags, startId);
-
-        android.util.Log.i(TAG, "========================================");
-        android.util.Log.i(TAG, "onStartCommand() called");
-
-        String action = intent != null ? intent.getStringExtra("action") : null;
-
-        if ("STOP".equals(action)) {
-            android.util.Log.i(TAG, "❌ STOP action received");
-            stopRecordingAndService();
-            return START_NOT_STICKY;
+        if (intent != null && ACTION_STOP.equals(intent.getAction())) {
+            finishRecording();
+        } else if (!started) {
+            started = true;
+            try {
+                ServiceCompat.startForeground(this, NOTIFICATION_ID, recordingNotification(), foregroundType());
+                STATUS.setValue(Status.RECORDING);
+                openCamera();
+            } catch (RuntimeException e) {
+                fail("Android did not allow the camera", e);
+            }
         }
-
-        android.util.Log.i(TAG, "✅ Starting foreground video recording service");
-
-        try {
-            startForeground(NOTIFICATION_ID, createNotification(0));
-            android.util.Log.i(TAG, "✅ Foreground notification created");
-        } catch (Exception e) {
-            android.util.Log.e(TAG, "❌ Failed to start foreground: " + e.getMessage());
-        }
-
-        // Initialize camera and start recording
-        initializeCamera();
-
-        android.util.Log.i(TAG, "========================================");
-        return START_STICKY;
+        return START_NOT_STICKY; // Android would restart us in the background, without a camera.
     }
 
-    private void initializeCamera() {
-        android.util.Log.i(TAG, "Initializing camera for background recording...");
+    private int foregroundType() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return 0;
+        int type = ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA;
+        if (isAllowed(this, Manifest.permission.RECORD_AUDIO)) {
+            type |= ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
+        }
+        return type;
+    }
 
-        ListenableFuture<ProcessCameraProvider> cameraProviderFuture =
-                ProcessCameraProvider.getInstance(this);
-
-        cameraProviderFuture.addListener(() -> {
+    private void openCamera() {
+        ListenableFuture<ProcessCameraProvider> future = ProcessCameraProvider.getInstance(this);
+        future.addListener(() -> {
+            if (stopping) {
+                stopSelf();
+                return;
+            }
             try {
-                ProcessCameraProvider cameraProvider = cameraProviderFuture.get();
-                startRecording(cameraProvider);
+                startRecording(future.get());
             } catch (Exception e) {
-                android.util.Log.e(TAG, "❌ Failed to get camera provider: " + e.getMessage());
-                stopRecordingAndService();
+                fail("The camera could not be started", e);
             }
         }, ContextCompat.getMainExecutor(this));
     }
 
-    private void startRecording(ProcessCameraProvider cameraProvider) {
-        android.util.Log.i(TAG, "========================================");
-        android.util.Log.i(TAG, "📹 STARTING VIDEO RECORDING");
-
-        try {
-            // Video capture with high quality (NO PREVIEW needed for background)
-            Recorder recorder = new Recorder.Builder()
-                    .setQualitySelector(QualitySelector.from(
-                            Quality.HD,
-                            FallbackStrategy.higherQualityOrLowerThan(Quality.SD)))
-                    .build();
-
-            videoCapture = VideoCapture.withOutput(recorder);
-
-            // Select back camera
-            CameraSelector cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA;
-
-            // Unbind all use cases before rebinding
-            cameraProvider.unbindAll();
-
-            // Bind ONLY video capture (no preview for background recording)
-            cameraProvider.bindToLifecycle(
-                    this,  // LifecycleService
-                    cameraSelector,
-                    videoCapture);
-
-            android.util.Log.i(TAG, "✅ Camera bound successfully");
-
-            // Create output file
-            String timeStamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(new Date());
-            String fileName = "SAFETY_VIDEO_" + timeStamp + ".mp4";
-
-            ContentValues contentValues = new ContentValues();
-            contentValues.put(MediaStore.Video.Media.DISPLAY_NAME, fileName);
-            contentValues.put(MediaStore.Video.Media.MIME_TYPE, "video/mp4");
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                contentValues.put(MediaStore.Video.Media.RELATIVE_PATH,
-                        Environment.DIRECTORY_MOVIES + "/Safety Evidence");
-            }
-
-            MediaStoreOutputOptions outputOptions = new MediaStoreOutputOptions.Builder(
-                    getContentResolver(),
-                    MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
-                    .setContentValues(contentValues)
-                    .build();
-
-            // Start recording with audio
-            if (ActivityCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO)
-                    == PackageManager.PERMISSION_GRANTED) {
-
-                currentRecording = videoCapture.getOutput()
-                        .prepareRecording(this, outputOptions)
-                        .withAudioEnabled()
-                        .start(ContextCompat.getMainExecutor(this), videoRecordEvent -> {
-                            handleRecordingEvent(videoRecordEvent);
-                        });
-
-                android.util.Log.i(TAG, "✅ Recording started successfully");
-                recordingStartTime = System.currentTimeMillis();
-
-                // Update notification with timer
-                startTimerNotification();
-
-                // Auto-stop after 60 seconds
-                handler.postDelayed(this::stopRecordingAndService, RECORD_DURATION_MS);
-                android.util.Log.i(TAG, "⏰ Auto-stop scheduled for 60 seconds");
-
-            } else {
-                android.util.Log.e(TAG, "❌ Audio permission not granted");
-                stopRecordingAndService();
-            }
-
-        } catch (Exception e) {
-            android.util.Log.e(TAG, "❌ Recording start failed: " + e.getMessage());
-            e.printStackTrace();
-            stopRecordingAndService();
-        }
-
-        android.util.Log.i(TAG, "========================================");
-    }
-
-    private void handleRecordingEvent(VideoRecordEvent event) {
-        if (event instanceof VideoRecordEvent.Start) {
-            android.util.Log.i(TAG, "✅ VideoRecordEvent.Start - Recording active");
-
-        } else if (event instanceof VideoRecordEvent.Finalize) {
-            VideoRecordEvent.Finalize finalizeEvent = (VideoRecordEvent.Finalize) event;
-
-            if (!finalizeEvent.hasError()) {
-                savedVideoUri = finalizeEvent.getOutputResults().getOutputUri();
-                android.util.Log.i(TAG, "✅ Video saved successfully to: " + savedVideoUri);
-
-                // Notify user
-                showCompletionNotification(savedVideoUri);
-
-                // Upload video to Firebase Storage and send link to emergency contacts
-                uploadVideoToCloud(savedVideoUri);
-
-            } else {
-                android.util.Log.e(TAG, "❌ Recording error: " + finalizeEvent.getError());
-            }
-
-            // Service will stop after upload completes (handled in uploadVideoToCloud)
-        }
-    }
-
-    private void uploadVideoToCloud(Uri videoUri) {
-        android.util.Log.i(TAG, "========================================");
-        android.util.Log.i(TAG, "☁️ Starting video upload to Firebase Storage");
-
-        isUploading = true;
-
-        VideoUploadHelper uploadHelper = new VideoUploadHelper(this);
-        uploadHelper.uploadVideoAndSendLink(videoUri, new VideoUploadHelper.UploadCallback() {
-            @Override
-            public void onSuccess(String downloadUrl) {
-                android.util.Log.i(TAG, "✅ Video uploaded successfully!");
-                android.util.Log.i(TAG, "📎 Download URL: " + downloadUrl);
-                showUploadCompleteNotification(downloadUrl);
-                isUploading = false;
-                // Stop service after successful upload
-                handler.postDelayed(() -> stopSelf(), 2000);
-            }
-
-            @Override
-            public void onFailure(String error) {
-                android.util.Log.e(TAG, "❌ Video upload failed: " + error);
-                showUploadFailedNotification(error);
-                isUploading = false;
-                // Stop service even if upload fails (video is saved locally)
-                handler.postDelayed(() -> stopSelf(), 2000);
-            }
-
-            @Override
-            public void onProgress(int progress) {
-                android.util.Log.i(TAG, "📤 Upload progress: " + progress + "%");
-                updateUploadNotification(progress);
-            }
-        });
-
-        android.util.Log.i(TAG, "========================================");
-    }
-
-    private void updateUploadNotification(int progress) {
-        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle("📤 Uploading Video Evidence")
-                .setContentText("Uploading to cloud... " + progress + "%")
-                .setSmallIcon(R.drawable.ic_camera)
-                .setProgress(100, progress, false)
-                .setOngoing(true)
-                .setPriority(NotificationCompat.PRIORITY_LOW)
-                .setSilent(true);
-
-        NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-        if (manager != null) {
-            manager.notify(NOTIFICATION_ID + 2, builder.build());
-        }
-    }
-
-    private void showUploadCompleteNotification(String downloadUrl) {
-        NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-        if (manager != null) {
-            manager.cancel(NOTIFICATION_ID + 2); // Cancel progress notification
-        }
-
-        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle("✅ Video Shared Successfully")
-                .setContentText("Video link sent to emergency contacts")
-                .setSmallIcon(R.drawable.ic_camera)
-                .setAutoCancel(true)
-                .setPriority(NotificationCompat.PRIORITY_DEFAULT);
-
-        if (manager != null) {
-            manager.notify(NOTIFICATION_ID + 3, builder.build());
-        }
-    }
-
-    private void showUploadFailedNotification(String error) {
-        NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-        if (manager != null) {
-            manager.cancel(NOTIFICATION_ID + 2); // Cancel progress notification
-        }
-
-        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle("⚠️ Video Upload Failed")
-                .setContentText("Video saved locally. Upload failed: " + error)
-                .setSmallIcon(R.drawable.ic_camera)
-                .setAutoCancel(true)
-                .setPriority(NotificationCompat.PRIORITY_DEFAULT);
-
-        if (manager != null) {
-            manager.notify(NOTIFICATION_ID + 3, builder.build());
-        }
-    }
-
-    private void startTimerNotification() {
-        handler.post(new Runnable() {
-            @Override
-            public void run() {
-                if (currentRecording != null && recordingStartTime > 0) {
-                    long elapsed = System.currentTimeMillis() - recordingStartTime;
-                    int seconds = (int) (elapsed / 1000);
-                    int remaining = 60 - seconds;
-
-                    if (remaining > 0) {
-                        updateNotification(remaining);
-                        handler.postDelayed(this, 1000);
-                    }
-                }
-            }
-        });
-    }
-
-    private void stopRecordingAndService() {
-        android.util.Log.i(TAG, "========================================");
-        android.util.Log.i(TAG, "🛑 Stopping recording and service");
-
-        if (currentRecording != null) {
-            try {
-                currentRecording.stop();
-                currentRecording = null;
-                android.util.Log.i(TAG, "✅ Recording stopped");
-            } catch (Exception e) {
-                android.util.Log.e(TAG, "❌ Error stopping recording: " + e.getMessage());
-            }
-        }
-
-        handler.removeCallbacksAndMessages(null);
-        stopForeground(true);
-        stopSelf();
-
-        android.util.Log.i(TAG, "✅ Service stopped");
-        android.util.Log.i(TAG, "========================================");
-    }
-
-    private Notification createNotification(int secondsRemaining) {
-        Intent notificationIntent = new Intent(this, MainActivity.class);
-        PendingIntent pendingIntent = PendingIntent.getActivity(this, 0,
-                notificationIntent, PendingIntent.FLAG_IMMUTABLE);
-
-        Intent stopIntent = new Intent(this, VideoRecordingService.class);
-        stopIntent.putExtra("action", "STOP");
-        PendingIntent stopPendingIntent = PendingIntent.getService(this, 0,
-                stopIntent, PendingIntent.FLAG_IMMUTABLE);
-
-        String contentText = secondsRemaining > 0
-                ? "Recording... " + secondsRemaining + "s remaining"
-                : "Recording video evidence...";
-
-        return new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle("🎥 Video Recording Active")
-                .setContentText(contentText)
-                .setSmallIcon(R.drawable.ic_camera)
-                .setContentIntent(pendingIntent)
-                .addAction(R.drawable.ic_stop_24, "Stop Recording", stopPendingIntent)
-                .setOngoing(true)
-                .setPriority(NotificationCompat.PRIORITY_LOW)
-                .setVibrate(new long[]{0L})
-                .setSound(null)
-                .setSilent(true)
+    @SuppressLint("MissingPermission") // The microphone is checked just before it is used.
+    private void startRecording(ProcessCameraProvider camera) {
+        Recorder recorder = new Recorder.Builder()
+                .setQualitySelector(QualitySelector.from(Quality.HD,
+                        FallbackStrategy.higherQualityOrLowerThan(Quality.SD)))
                 .build();
+        VideoCapture<Recorder> capture = VideoCapture.withOutput(recorder);
+        camera.unbindAll();
+        camera.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, capture);
+
+        PendingRecording pending = prepare(recorder);
+        if (isAllowed(this, Manifest.permission.RECORD_AUDIO)) pending = pending.withAudioEnabled();
+        recording = pending.start(ContextCompat.getMainExecutor(this), this::onRecordingEvent);
+        handler.postDelayed(this::finishRecording, RECORD_DURATION_MS);
     }
 
-    private void updateNotification(int secondsRemaining) {
-        NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-        if (manager != null) {
-            manager.notify(NOTIFICATION_ID, createNotification(secondsRemaining));
+    private PendingRecording prepare(Recorder recorder) {
+        String name = "SAFETY_VIDEO_"
+                + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date()) + ".mp4";
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            // The shared gallery needs a storage permission here that the app does not ask for.
+            File file = new File(getExternalFilesDir(Environment.DIRECTORY_MOVIES), name);
+            return recorder.prepareRecording(this, new FileOutputOptions.Builder(file).build());
+        }
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.Video.Media.DISPLAY_NAME, name);
+        values.put(MediaStore.Video.Media.MIME_TYPE, "video/mp4");
+        values.put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/Safety Evidence");
+        return recorder.prepareRecording(this, new MediaStoreOutputOptions.Builder(
+                getContentResolver(), MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
+                .setContentValues(values).build());
+    }
+
+    private void onRecordingEvent(VideoRecordEvent event) {
+        if (!(event instanceof VideoRecordEvent.Finalize)) return;
+        VideoRecordEvent.Finalize result = (VideoRecordEvent.Finalize) event;
+        if (isFileUsable(result.getError())) {
+            STATUS.setValue(Status.SAVED);
+            showSavedNotification(result.getOutputResults().getOutputUri());
+            stopSelf();
+        } else {
+            fail("Recording failed with error " + result.getError(), result.getCause());
         }
     }
 
-    private void showCompletionNotification(Uri videoUri) {
-        android.util.Log.i(TAG, "Showing completion notification");
-
-        Intent viewIntent = new Intent(Intent.ACTION_VIEW);
-        viewIntent.setDataAndType(videoUri, "video/mp4");
-        viewIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        PendingIntent viewPendingIntent = PendingIntent.getActivity(this, 0,
-                viewIntent, PendingIntent.FLAG_IMMUTABLE);
-
-        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle("✅ Video Recording Complete")
-                .setContentText("60-second evidence video saved successfully")
-                .setSmallIcon(R.drawable.ic_camera)
-                .setContentIntent(viewPendingIntent)
-                .setAutoCancel(true)
-                .setPriority(NotificationCompat.PRIORITY_LOW)
-                .setVibrate(new long[]{0L})
-                .setSound(null)
-                .setSilent(true);
-
-        NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-        if (manager != null) {
-            manager.notify(NOTIFICATION_ID + 1, builder.build());
-        }
+    /** With the other errors, such as a full disk, everything up to that moment has been saved. */
+    private static boolean isFileUsable(int error) {
+        return error != VideoRecordEvent.Finalize.ERROR_NO_VALID_DATA
+                && error != VideoRecordEvent.Finalize.ERROR_ENCODING_FAILED
+                && error != VideoRecordEvent.Finalize.ERROR_RECORDER_ERROR
+                && error != VideoRecordEvent.Finalize.ERROR_INVALID_OUTPUT_OPTIONS
+                && error != VideoRecordEvent.Finalize.ERROR_UNKNOWN;
     }
 
-    private void createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel channel = new NotificationChannel(
-                    CHANNEL_ID,
-                    "Video Recording",
-                    NotificationManager.IMPORTANCE_LOW
-            );
-            channel.setDescription("Background video recording for safety evidence");
-            channel.enableVibration(false);
-            channel.setSound(null, null);
-            channel.setShowBadge(false);
-            NotificationManager manager = getSystemService(NotificationManager.class);
-            if (manager != null) {
-                manager.createNotificationChannel(channel);
-            }
-        }
+    /** The file is only complete once onRecordingEvent has been called, so do not stop before that. */
+    private void finishRecording() {
+        if (stopping) return;
+        stopping = true;
+        if (recording != null) recording.stop();
+        handler.postDelayed(this::stopSelf, FINISH_MS);
     }
 
-    @Override
-    public IBinder onBind(Intent intent) {
-        super.onBind(intent);
-        return null;
+    private void fail(String reason, @Nullable Throwable cause) {
+        Log.e(TAG, reason, cause);
+        STATUS.setValue(Status.FAILED);
+        stopSelf();
     }
 
     @Override
     public void onDestroy() {
         super.onDestroy();
-        android.util.Log.i(TAG, "onDestroy() called - cleaning up");
         handler.removeCallbacksAndMessages(null);
+        if (STATUS.getValue() == Status.RECORDING) STATUS.setValue(Status.IDLE);
+        if (wakeLock.isHeld()) wakeLock.release();
+    }
 
-        // Release wake lock
-        if (wakeLock != null && wakeLock.isHeld()) {
-            wakeLock.release();
-            android.util.Log.i(TAG, "✅ Wake lock released");
+    @Nullable
+    @Override
+    public IBinder onBind(@NonNull Intent intent) {
+        super.onBind(intent);
+        return null;
+    }
+
+    private Notification recordingNotification() {
+        PendingIntent open = PendingIntent.getActivity(this, 0,
+                new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent stop = PendingIntent.getService(this, 0,
+                new Intent(this, VideoRecordingService.class).setAction(ACTION_STOP),
+                PendingIntent.FLAG_IMMUTABLE);
+        return new NotificationCompat.Builder(this, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_camera)
+                .setContentTitle(getString(R.string.video_recording_title))
+                .setContentText(getString(R.string.video_recording_text))
+                .setWhen(System.currentTimeMillis() + RECORD_DURATION_MS)
+                .setUsesChronometer(true)
+                .setChronometerCountDown(true)
+                .setContentIntent(open)
+                .addAction(R.drawable.ic_stop_24, getString(R.string.video_stop), stop)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setSilent(true)
+                .setOngoing(true)
+                .build();
+    }
+
+    private void showSavedNotification(Uri video) {
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_camera)
+                .setContentTitle(getString(R.string.video_saved_title))
+                .setContentText(getString(R.string.video_saved_text))
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setSilent(true)
+                .setAutoCancel(true);
+        if ("content".equals(video.getScheme())) { // Android does not allow opening file:// links.
+            Intent view = new Intent(Intent.ACTION_VIEW).setDataAndType(video, "video/mp4")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            builder.setContentIntent(PendingIntent.getActivity(this, 0, view, PendingIntent.FLAG_IMMUTABLE));
         }
+        getSystemService(NotificationManager.class).notify(SAVED_NOTIFICATION_ID, builder.build());
+    }
+
+    private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "Video Recording",
+                NotificationManager.IMPORTANCE_LOW);
+        channel.setDescription("Background video recording for safety evidence");
+        channel.enableVibration(false);
+        channel.setSound(null, null);
+        channel.setShowBadge(false);
+        getSystemService(NotificationManager.class).createNotificationChannel(channel);
     }
 }

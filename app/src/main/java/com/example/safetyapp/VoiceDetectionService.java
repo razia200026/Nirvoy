@@ -1,12 +1,15 @@
 package com.example.safetyapp;
 
+import android.Manifest;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -14,14 +17,18 @@ import android.os.Looper;
 import android.os.PowerManager;
 import android.util.Log;
 import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 
 import com.example.safetyapp.helper.BackgroundKeywordDetector;
+import com.example.safetyapp.sos.Notifications;
+import com.example.safetyapp.sos.SosService;
+import com.example.safetyapp.sos.SosTrigger;
 
 public class VoiceDetectionService extends Service {
 
     private static final String CHANNEL_ID = "VoiceDetectionChannel";
-    private static final int NOTIFICATION_ID = 1001;
+    private static final int NOTIFICATION_ID = Notifications.VOICE;
     private static final long COOLDOWN_PERIOD = 30000; // 30 seconds
 
     public static final String ACTION_STATUS_UPDATE = "com.example.safetyapp.VOICE_STATUS_UPDATE";
@@ -33,6 +40,13 @@ public class VoiceDetectionService extends Service {
     private Handler mainHandler;
     private boolean isInCooldown = false;
     private Runnable healthCheckRunnable;
+
+    /** Call from a visible screen: Android gives no microphone to a service started in the background. */
+    public static void start(Context context) {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) return;
+        ContextCompat.startForegroundService(context, new Intent(context, VoiceDetectionService.class));
+    }
 
     @Override
     public void onCreate() {
@@ -76,11 +90,11 @@ public class VoiceDetectionService extends Service {
 
         // Start foreground service with notification
         try {
-            startForeground(NOTIFICATION_ID, createNotification("Initializing voice detection..."));
+            startForeground(NOTIFICATION_ID, createNotification(keywordDetector == null
+                    ? "Initializing voice detection..." : "🎙️ Listening for emergency words..."));
             Log.i("VoiceService", "✅ Foreground service started with notification");
-        } catch (SecurityException e) {
-            Log.e("VoiceService", "❌ SecurityException when starting foreground service", e);
-            Log.e("VoiceService", "Make sure RECORD_AUDIO permission is granted!");
+        } catch (RuntimeException e) { // No microphone permission, or restarted in the background.
+            Log.e("VoiceService", "❌ Not allowed to start the foreground service now", e);
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -105,6 +119,8 @@ public class VoiceDetectionService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
+
+        if (keywordDetector != null) return START_STICKY; // Already listening.
 
         // Initialize keyword detection
         Log.i("VoiceService", "📝 Initializing keyword detection...");
@@ -134,7 +150,7 @@ public class VoiceDetectionService extends Service {
 
                 mainHandler.postDelayed(() -> {
                     isInCooldown = false;
-                    updateNotification("🎙️ Monitoring audio (works 24/7)...");
+                    updateNotification("🎙️ Listening for emergency words...");
                     Log.i("VoiceService", "Cooldown ended - ready for next detection");
                 }, COOLDOWN_PERIOD);
 
@@ -145,7 +161,7 @@ public class VoiceDetectionService extends Service {
             @Override
             public void onStatusChanged(boolean isListening) {
                 if (isListening && !isInCooldown) {
-                    updateNotification("🎙️ Monitoring audio (works 24/7)...");
+                    updateNotification("🎙️ Listening for emergency words...");
                     broadcastStatus("listening");
                     Log.d("VoiceService", "Background audio monitoring active");
                 } else if (!isListening) {
@@ -209,147 +225,9 @@ public class VoiceDetectionService extends Service {
         Log.i("VoiceService", "Keyword detected: \"" + keyword + "\"");
         Log.i("VoiceService", "========================================");
 
-        // Wake up screen IMMEDIATELY with bright wake lock
-        wakeUpScreen();
-
-        // Broadcast keyword detection
         broadcastKeywordDetection(keyword);
-
-        // Send high-priority full-screen notification to wake up screen
-        sendFullScreenNotification(keyword);
-
-        // Update service notification
         updateNotification("🚨 Emergency detected! Starting SOS...");
-
-        // Small delay to ensure screen is on
-        try {
-            Thread.sleep(500);
-        } catch (InterruptedException e) {
-            e.printStackTrace();
-        }
-
-        // Start 60-second video recording in background
-        try {
-            Log.i("VoiceService", "Starting 60-second video recording service...");
-            Intent videoIntent = new Intent(this, VideoRecordingService.class);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                startForegroundService(videoIntent);
-            } else {
-                startService(videoIntent);
-            }
-            Log.i("VoiceService", "✅ Video recording service started");
-        } catch (Exception e) {
-            Log.e("VoiceService", "❌ Failed to start video recording", e);
-            e.printStackTrace();
-        }
-
-        // Start SOS countdown with flags to show on lock screen
-        try {
-            Log.i("VoiceService", "Starting SOS countdown popup...");
-            Intent sosIntent = new Intent(this, PopupCountdownActivity.class);
-            sosIntent.putExtra("method", "sms");
-            sosIntent.addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK |
-                Intent.FLAG_ACTIVITY_CLEAR_TOP |
-                Intent.FLAG_ACTIVITY_NO_USER_ACTION
-            );
-            startActivity(sosIntent);
-            Log.i("VoiceService", "✅ SOS countdown activity started");
-        } catch (Exception e) {
-            Log.e("VoiceService", "❌ Failed to start PopupCountdownActivity", e);
-            e.printStackTrace();
-        }
-
-        Log.i("VoiceService", "========================================");
-        Log.i("VoiceService", "Emergency sequence completed");
-        Log.i("VoiceService", "========================================");
-    }
-
-    /**
-     * Wake up the screen immediately using a bright wake lock
-     */
-    private void wakeUpScreen() {
-        try {
-            Log.i("VoiceService", "Attempting to wake up screen...");
-            PowerManager powerManager = (PowerManager) getSystemService(POWER_SERVICE);
-
-            if (powerManager != null) {
-                // Check if screen is already on
-                boolean isScreenOn = powerManager.isInteractive();
-                Log.i("VoiceService", "Screen state: " + (isScreenOn ? "ON" : "OFF"));
-
-                if (!isScreenOn) {
-                    Log.i("VoiceService", "Screen is OFF - acquiring bright wake lock");
-
-                    // Acquire a bright wake lock to turn screen on
-                    PowerManager.WakeLock screenWakeLock = powerManager.newWakeLock(
-                        PowerManager.SCREEN_BRIGHT_WAKE_LOCK |
-                        PowerManager.ACQUIRE_CAUSES_WAKEUP |
-                        PowerManager.ON_AFTER_RELEASE,
-                        "SafetyApp::EmergencyScreenWake"
-                    );
-                    screenWakeLock.acquire(10000); // Keep screen on for 10 seconds
-
-                    Log.i("VoiceService", "✅ Bright wake lock acquired - screen should turn ON");
-
-                    // Release after 10 seconds
-                    mainHandler.postDelayed(() -> {
-                        if (screenWakeLock.isHeld()) {
-                            screenWakeLock.release();
-                            Log.i("VoiceService", "Screen wake lock released");
-                        }
-                    }, 10000);
-                } else {
-                    Log.i("VoiceService", "Screen is already ON - no wake-up needed");
-                }
-            }
-        } catch (Exception e) {
-            Log.e("VoiceService", "❌ Failed to wake up screen", e);
-            e.printStackTrace();
-        }
-    }
-
-    /**
-     * Send a full-screen high-priority notification to wake up the device
-     */
-    private void sendFullScreenNotification(String keyword) {
-        try {
-            // Create intent for full-screen notification
-            Intent fullScreenIntent = new Intent(this, PopupCountdownActivity.class);
-            fullScreenIntent.putExtra("method", "sms");
-            fullScreenIntent.addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK |
-                Intent.FLAG_ACTIVITY_CLEAR_TOP |
-                Intent.FLAG_ACTIVITY_NO_USER_ACTION
-            );
-
-            PendingIntent fullScreenPendingIntent = PendingIntent.getActivity(
-                this,
-                0,
-                fullScreenIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-            );
-
-            // Create high-priority notification with full-screen intent
-            NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID + "_emergency")
-                .setSmallIcon(R.drawable.ic_microphone)
-                .setContentTitle("🚨 EMERGENCY DETECTED!")
-                .setContentText("Keyword: \"" + keyword + "\" - Starting SOS")
-                .setPriority(NotificationCompat.PRIORITY_MAX)
-                .setCategory(NotificationCompat.CATEGORY_ALARM)
-                .setAutoCancel(true)
-                .setFullScreenIntent(fullScreenPendingIntent, true)
-                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                .setVibrate(new long[]{0, 500, 250, 500})
-                .setSound(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI);
-
-            NotificationManager notificationManager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-            notificationManager.notify(9999, builder.build());
-
-            Log.i("VoiceService", "Full-screen notification sent");
-        } catch (Exception e) {
-            Log.e("VoiceService", "Failed to send full-screen notification", e);
-        }
+        SosService.trigger(this, SosTrigger.VOICE);
     }
 
     private void createNotificationChannel() {
@@ -362,22 +240,11 @@ public class VoiceDetectionService extends Service {
                     "Voice Detection Service",
                     NotificationManager.IMPORTANCE_LOW
             );
-            channel.setDescription("Monitors for emergency keywords 24/7");
+            channel.setDescription("Listens for emergency keywords");
             channel.setShowBadge(false);
             manager.createNotificationChannel(channel);
 
-            // High-priority channel for emergency alerts with full-screen capability
-            NotificationChannel emergencyChannel = new NotificationChannel(
-                    CHANNEL_ID + "_emergency",
-                    "Emergency Alerts",
-                    NotificationManager.IMPORTANCE_HIGH
-            );
-            emergencyChannel.setDescription("Critical emergency notifications");
-            emergencyChannel.setShowBadge(true);
-            emergencyChannel.enableLights(true);
-            emergencyChannel.enableVibration(true);
-            emergencyChannel.setBypassDnd(true); // Bypass Do Not Disturb
-            manager.createNotificationChannel(emergencyChannel);
+            manager.deleteNotificationChannel(CHANNEL_ID + "_emergency"); // SosService shows the alert now.
 
             Log.i("VoiceService", "Notification channels created");
         }

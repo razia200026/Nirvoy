@@ -43,6 +43,13 @@
     <uses-permission android:name="android.permission.TURN_SCREEN_ON" />
     <uses-permission android:name="android.permission.DISABLE_KEYGUARD" />
 
+    <!-- Android 11+ hides the speech service from the voice trigger without this -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
+
     <!-- Screen size support for all mobile devices -->
     <supports-screens
         android:smallScreens="true"
@@ -53,6 +60,7 @@
         android:resizeable="true" />
 
     <application
+        android:name=".NirvoyApp"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -118,12 +126,14 @@
             android:label="AIVoiceActivity Settings"
             android:parentActivityName=".MainActivity" />
         <activity
-            android:name=".PopupCountdownActivity"
-            android:theme="@style/Theme.AppCompat.Dialog"
-            android:showWhenLocked="true"
-            android:turnScreenOn="true"
+            android:name=".sos.SosActivity"
             android:excludeFromRecents="true"
-            android:launchMode="singleTop" />
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.SafetyApp.Sos"
+            android:turnScreenOn="true" />
         <activity
             android:name=".SettingsActivity"
             android:theme="@style/Theme.MaterialComponents.DayNight.NoActionBar" />
@@ -138,14 +148,12 @@
 
         <!-- Broadcast receiver -->
         <receiver
-            android:name=".PowerButtonReceiver"
-            android:exported="false" />
-        <receiver
             android:name=".BootReceiver"
             android:enabled="true"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
 
@@ -155,12 +163,12 @@
             android:foregroundServiceType="microphone"
             android:exported="false" />
         <service
-            android:name=".service.ShakeDetectionService"
-            android:foregroundServiceType="specialUse"
+            android:name=".sos.SosService"
+            android:foregroundServiceType="specialUse|location"
             android:exported="false">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Emergency shake detection for safety" />
+                android:value="Personal safety: watches for the user's emergency gesture (shake or power button), then counts down and sends SOS messages to their emergency contacts" />
         </service>
         <service
             android:name=".LocationTrackingService"

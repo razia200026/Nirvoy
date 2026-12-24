@@ -21,6 +21,7 @@ import android.widget.Toast;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
+import com.example.safetyapp.sos.SosService;
 import com.google.android.material.switchmaterial.SwitchMaterial;
 
 public class SettingsActivity extends BaseActivity {
@@ -28,6 +29,10 @@ public class SettingsActivity extends BaseActivity {
     private SwitchMaterial switchSound, switchVibration, switchContacts, switchVoiceDetection;
     private Spinner spinnerPressCount, spinnerShakeCount;
     private SharedPreferences prefs;
+
+    /** What each position in the spinners stands for. 0 is off. */
+    private static final int[] PRESS_COUNTS = {0, 2, 3, 4, 5};
+    private static final int[] SHAKE_COUNTS = {0, 1, 2, 3, 4, 5};
 
     private static final int REQ_CONTACTS_PERMISSION = 1001;
     private static final int REQ_RECORD_AUDIO_PERMISSION = 1002;
@@ -75,62 +80,66 @@ public class SettingsActivity extends BaseActivity {
         });
 
         switchVoiceDetection.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            prefs.edit().putBoolean("voice_detection", isChecked).apply();
-
+            if (isChecked == prefs.getBoolean("voice_detection", false)) return;
             if (isChecked) {
-                // Check RECORD_AUDIO permission first (required for Android 14+)
-                if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
-                        != PackageManager.PERMISSION_GRANTED) {
-                    ActivityCompat.requestPermissions(this,
-                            new String[]{Manifest.permission.RECORD_AUDIO},
-                            REQ_RECORD_AUDIO_PERMISSION);
-                    return; // Will continue after permission granted
-                }
-
-                // Check and request all other required permissions for 24/7 operation
-                if (!checkAllRequiredPermissions()) {
-                    requestAllRequiredPermissions();
-                    return; // Will enable after permissions granted
-                }
-
-                // All permissions granted - start the voice detection service
-                startVoiceDetectionService();
+                confirmVoiceTrigger();
             } else {
-                // Stop the service if the switch is turned off
+                prefs.edit().putBoolean("voice_detection", false).apply();
                 stopVoiceDetectionService();
             }
         });
 
+        setUpCountSpinner(spinnerPressCount, PRESS_COUNTS, SosService.SETTING_PRESSES);
+        setUpCountSpinner(spinnerShakeCount, SHAKE_COUNTS, SosService.SETTING_SHAKES);
+    }
 
-        // Power button press count spinner (existing)
-        int savedCount = prefs.getInt("power_press_count", 3);
-        spinnerPressCount.setSelection(savedCount - 2);
-        spinnerPressCount.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+    private void setUpCountSpinner(Spinner spinner, int[] counts, String setting) {
+        int saved = prefs.getInt(setting, SosService.DEFAULT_COUNT);
+        for (int i = 0; i < counts.length; i++) {
+            if (counts[i] == saved) spinner.setSelection(i);
+        }
+        spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                int selectedCount = position + 2;
-                prefs.edit().putInt("power_press_count", selectedCount).apply();
-                Toast.makeText(SettingsActivity.this, "Trigger set to " + selectedCount + " presses", Toast.LENGTH_SHORT).show();
+                // Android also calls this once when the screen opens.
+                if (counts[position] == prefs.getInt(setting, SosService.DEFAULT_COUNT)) return;
+                prefs.edit().putInt(setting, counts[position]).apply();
+                SosService.refresh(SettingsActivity.this);
             }
 
             @Override
             public void onNothingSelected(AdapterView<?> parent) {}
         });
+    }
 
-        // Shake count spinner (new)
-        int savedShakeCount = prefs.getInt("shake_count_threshold", 3);
-        spinnerShakeCount.setSelection(savedShakeCount - 1);
-        spinnerShakeCount.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                int selectedShakeCount = position + 1;
-                prefs.edit().putInt("shake_count_threshold", selectedShakeCount).apply();
-                Toast.makeText(SettingsActivity.this, "Shake count set to " + selectedShakeCount, Toast.LENGTH_SHORT).show();
-            }
+    private void confirmVoiceTrigger() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.voice_experimental)
+                .setMessage(R.string.voice_warning)
+                .setPositiveButton(R.string.voice_enable, (dialog, which) -> enableVoiceTrigger())
+                .setNegativeButton(R.string.sos_cancel, (dialog, which) -> switchVoiceDetection.setChecked(false))
+                .setOnCancelListener(dialog -> switchVoiceDetection.setChecked(false))
+                .show();
+    }
 
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {}
-        });
+    private void enableVoiceTrigger() {
+        prefs.edit().putBoolean("voice_detection", true).apply();
+        // Check RECORD_AUDIO permission first (required for Android 14+)
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this,
+                    new String[]{Manifest.permission.RECORD_AUDIO},
+                    REQ_RECORD_AUDIO_PERMISSION);
+            return; // Will continue after permission granted
+        }
+
+        // Check and request the other permissions needed in the background
+        if (!checkAllRequiredPermissions()) {
+            requestAllRequiredPermissions();
+            return; // Will enable after permissions granted
+        }
+
+        startVoiceDetectionService();
     }
 
     @Override
@@ -168,16 +177,7 @@ public class SettingsActivity extends BaseActivity {
      * Start the voice detection foreground service
      */
     private void startVoiceDetectionService() {
-        try {
-            Intent serviceIntent = new Intent(this, VoiceDetectionService.class);
-            ContextCompat.startForegroundService(this, serviceIntent);
-            Toast.makeText(this, "✅ Voice detection enabled - Works 24/7 (even when locked)", Toast.LENGTH_LONG).show();
-        } catch (Exception e) {
-            Toast.makeText(this, "❌ Failed to start voice detection: " + e.getMessage(), Toast.LENGTH_LONG).show();
-            e.printStackTrace();
-            switchVoiceDetection.setChecked(false);
-            prefs.edit().putBoolean("voice_detection", false).apply();
-        }
+        VoiceDetectionService.start(this);
     }
 
     /**
@@ -186,7 +186,7 @@ public class SettingsActivity extends BaseActivity {
     private void stopVoiceDetectionService() {
         Intent serviceIntent = new Intent(this, VoiceDetectionService.class);
         stopService(serviceIntent);
-        Toast.makeText(this, "Voice detection disabled", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "Voice trigger is off", Toast.LENGTH_SHORT).show();
     }
 
     /**
@@ -216,10 +216,9 @@ public class SettingsActivity extends BaseActivity {
     private void requestAllRequiredPermissions() {
         new AlertDialog.Builder(this)
             .setTitle("Required Permissions")
-            .setMessage("For 24/7 voice detection to work when phone is locked:\n\n" +
+            .setMessage("To listen while the phone is locked:\n\n" +
                     "1. Battery Optimization: Allow app to run in background\n" +
-                    "2. Display over other apps: Show emergency popup on lock screen\n\n" +
-                    "These are critical for your safety!")
+                    "2. Display over other apps: Show the SOS screen on the lock screen")
             .setPositiveButton("Grant Permissions", (dialog, which) -> {
                 requestBatteryOptimizationExemption();
                 requestOverlayPermission();

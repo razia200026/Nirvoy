@@ -2,19 +2,13 @@ package com.example.safetyapp;
 
 import android.Manifest;
 import android.content.Intent;
-import android.content.IntentFilter;
-import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.hardware.Sensor;
-import android.hardware.SensorManager;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.View;
 import android.view.animation.Animation;
@@ -22,39 +16,34 @@ import android.view.animation.AnimationUtils;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
-import android.widget.PopupMenu;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
-import androidx.appcompat.app.AlertDialog;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
-import androidx.core.content.FileProvider;
 import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 
 import com.google.android.material.navigation.NavigationView;
 
-import com.example.safetyapp.helper.EmergencyMessageHelper;
 import com.example.safetyapp.helper.LocationServiceChecker;
-import com.google.android.gms.location.FusedLocationProviderClient;
-import com.google.android.gms.location.LocationServices;
-import com.google.firebase.auth.FirebaseAuth;
+import com.example.safetyapp.sos.LocationFeed;
+import com.example.safetyapp.sos.SmsGateway;
+import com.example.safetyapp.sos.SosService;
+import com.example.safetyapp.sos.SosState;
+import com.example.safetyapp.sos.SosSync;
+import com.example.safetyapp.sos.SosTrigger;
 import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.ValueEventListener;
 
-import java.io.File;
-import java.io.IOException;
-import java.text.SimpleDateFormat;
-import java.util.Date;
+import java.util.ArrayList;
+import java.util.List;
 
-public class MainActivity extends BaseActivity implements ShakeDetector.OnShakeListener {
+public class MainActivity extends BaseActivity {
 
     private DrawerLayout drawerLayout;
     private NavigationView navigationView;
@@ -62,25 +51,12 @@ public class MainActivity extends BaseActivity implements ShakeDetector.OnShakeL
     private View pulseRing;
     private Animation pulseAnimation;
     private Animation pulseRedAnimation;
-    private PowerButtonReceiver powerButtonReceiver;
     private boolean isSOSActive = false;
 
-    private static final int REQ_NOTIFICATION_PERMISSION = 999;
-    private static final int REQ_SMS_PERMISSION = 1001;
-    private static final int REQ_MIC_PERMISSION = 1002;
-    private Uri imageUri;
+    private static final int REQ_ALERT_PERMISSIONS = 1001;
+    private static final int REQ_CAMERA_PERMISSION = 1002;
 
-    private SharedPreferences prefs;
-    private FusedLocationProviderClient locationClient;
-
-    private String emergencyMessage = "";
-    private String locationUrl = "";
-
-    // Shake detection variables
-    private SensorManager sensorManager;
-    private Sensor accelerometer;
-    private ShakeDetector shakeDetector;
-
+    private SosSync sosSync;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -93,27 +69,14 @@ public class MainActivity extends BaseActivity implements ShakeDetector.OnShakeL
         FrameLayout startShakeButton = findViewById(R.id.btn_sos);
         pulseAnimation = AnimationUtils.loadAnimation(this, R.anim.pulse);
         pulseRedAnimation = AnimationUtils.loadAnimation(this, R.anim.pulse_red);
-        prefs = getSharedPreferences("AppSettingsPrefs", MODE_PRIVATE);
-        locationClient = LocationServices.getFusedLocationProviderClient(this);
+        sosSync = new SosSync(this);
+        requestAlertPermissions();
 
-        requestNotificationPermission();
-        requestSMSPermission();
-        requestMicrophonePermission();
-
-        // Start background shake detection service
-        startShakeDetectionService();
-
-        // Power button triple-press receiver
-        powerButtonReceiver = new PowerButtonReceiver();
-        IntentFilter filter = new IntentFilter();
-        filter.addAction(Intent.ACTION_SCREEN_ON);
-        filter.addAction(Intent.ACTION_SCREEN_OFF);
-        registerReceiver(powerButtonReceiver, filter);
-
-        // SOS Button click
-        startShakeButton.setOnClickListener(v -> {
-            startRedPulsing();
-            showSOSMethodDialog();
+        // SOS Button click: starts the countdown, or reopens a running SOS
+        startShakeButton.setOnClickListener(v -> SosService.trigger(this, SosTrigger.BUTTON));
+        SosService.state().observe(this, state -> {
+            if (state.phase == SosState.Phase.IDLE) stopRedPulsing();
+            else startRedPulsing();
         });
 
         // Drawer setup
@@ -167,6 +130,7 @@ public class MainActivity extends BaseActivity implements ShakeDetector.OnShakeL
 
                 @Override
                 public void onCancelled(DatabaseError error) {
+                    if (mAuth.getCurrentUser() == null) return; // Logged out in the meantime.
                     navUserName.setText(mAuth.getCurrentUser().getDisplayName() != null ?
                             mAuth.getCurrentUser().getDisplayName() : "User");
                     navUserEmail.setText(mAuth.getCurrentUser().getEmail());
@@ -209,14 +173,32 @@ public class MainActivity extends BaseActivity implements ShakeDetector.OnShakeL
 
         // Video Recording button - 60-second background recording
         findViewById(R.id.btn_alert).setOnClickListener(v -> {
-            Toast.makeText(this, "Starting 60-second video recording...", Toast.LENGTH_SHORT).show();
-            Intent intent = new Intent(this, VideoRecordingService.class);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                startForegroundService(intent);
+            if (VideoRecordingService.start(this)) {
+                Toast.makeText(this, "Starting 60-second video recording...", Toast.LENGTH_SHORT).show();
             } else {
-                startService(intent);
+                ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA}, REQ_CAMERA_PERMISSION);
             }
         });
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (mAuth.getCurrentUser() == null) return; // BaseActivity opens the login screen.
+        sosSync.start(mAuth.getCurrentUser());
+        SosService.refresh(this);
+        LocationFeed.remember(this);
+
+        boolean voiceEnabled = getSharedPreferences(SosService.SETTINGS, MODE_PRIVATE)
+                .getBoolean("voice_detection", false);
+        findViewById(R.id.btn_ai_voice).setVisibility(voiceEnabled ? View.VISIBLE : View.GONE);
+        if (voiceEnabled) VoiceDetectionService.start(this);
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        sosSync.stop();
     }
 
     private void startRedPulsing() {
@@ -232,138 +214,6 @@ public class MainActivity extends BaseActivity implements ShakeDetector.OnShakeL
             isSOSActive = false;
             pulseView.clearAnimation();
             pulseRing.clearAnimation();
-        }
-    }
-
-    private void showSOSMethodDialog() {
-        // Direct SOS - send immediately without countdown
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("SOS Alert")
-                .setMessage("Choose how to send your emergency message:")
-                .setPositiveButton("SMS", (dialog, which) -> {
-                    sendSOSImmediately("sms");
-                })
-                .setNegativeButton("WhatsApp", (dialog, which) -> {
-                    sendSOSImmediately("whatsapp");
-                })
-                .setOnDismissListener(dialog -> {
-                    // Stop pulsing after 5 seconds when dialog is dismissed
-                    new Handler(Looper.getMainLooper()).postDelayed(() -> {
-                        stopRedPulsing();
-                    }, 5000);
-                })
-                .show();
-    }
-    private void sendSOSImmediately(String method) {
-        // Start 60-second video recording in background
-        Intent videoIntent = new Intent(this, VideoRecordingService.class);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(videoIntent);
-        } else {
-            startService(videoIntent);
-        }
-
-
-        fetchEmergencyMessage(() -> {
-            // Use LiveLocationManager instead of static location
-            LiveLocationManager locationManager = new LiveLocationManager(this);
-            LiveLocationManager.TrackingInfo trackingInfo = locationManager.startTracking();
-
-            String fullMessage = emergencyMessage + "\n\n " + trackingInfo.getTrackingUrl();
-
-            EmergencyMessageHelper helper = new EmergencyMessageHelper(this);
-            helper.sendCustomMessage(method, fullMessage);
-            Toast.makeText(this, "SOS sent with live tracking!", Toast.LENGTH_SHORT).show();
-        });
-    }
-
-    //SOS Button
-//    private void sendSOSImmediately(String method) {
-//        // Send SOS immediately without countdown
-//        fetchEmergencyMessage(() -> fetchLocation(() -> {
-//            String fullMessage = emergencyMessage + "\n\nLocation: " + locationUrl;
-//            EmergencyMessageHelper helper = new EmergencyMessageHelper(MainActivity.this);
-//            helper.sendCustomMessage(method, fullMessage);
-//            Toast.makeText(this, "Emergency alert sent!", Toast.LENGTH_SHORT).show();
-//        }));
-//    }
-
-
-    private void initializeShakeDetection() {
-        sensorManager = (SensorManager) getSystemService(SENSOR_SERVICE);
-        if (sensorManager != null) {
-            accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
-            if (accelerometer != null) {
-                shakeDetector = new ShakeDetector(this);
-                shakeDetector.setRequiredShakeCount(3);
-                Toast.makeText(this, "Shake detection enabled - shake 3 times for emergency", Toast.LENGTH_LONG).show();
-            } else {
-                Toast.makeText(this, "Accelerometer not available - shake detection disabled", Toast.LENGTH_LONG).show();
-            }
-        }
-    }
-
-    @Override
-    public void onShake() {
-        // Shake detection is now handled by background service only
-        // This method is not used anymore but kept for interface implementation
-    }
-
-    private void fetchEmergencyMessage(Runnable callback) {
-        DatabaseReference userRef = FirebaseDatabase.getInstance()
-                .getReference("Users")
-                .child(FirebaseAuth.getInstance().getCurrentUser().getUid());
-
-        userRef.child("emergency_message_template").addListenerForSingleValueEvent(new ValueEventListener() {
-            @Override
-            public void onDataChange(DataSnapshot snapshot) {
-                emergencyMessage = snapshot.exists() ? snapshot.getValue(String.class) : "Help me!";
-                callback.run();
-            }
-
-            @Override
-            public void onCancelled(DatabaseError error) {
-                emergencyMessage = "Help me!";
-                callback.run();
-            }
-        });
-    }
-
-    private void fetchLocation(Runnable callback) {
-        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            locationUrl = "Location not available";
-            callback.run();
-            return;
-        }
-
-        locationClient.getLastLocation()
-                .addOnSuccessListener(location -> {
-                    if (location != null) {
-                        locationUrl = "https://maps.google.com/?q=" + location.getLatitude() + "," + location.getLongitude();
-                    } else {
-                        locationUrl = "Location not available";
-                    }
-                    callback.run();
-                })
-                .addOnFailureListener(e -> {
-                    locationUrl = "Location not available";
-                    callback.run();
-                });
-    }
-
-
-    private void startShakeDetectionService() {
-        try {
-            Intent serviceIntent = new Intent(this, com.example.safetyapp.service.ShakeDetectionService.class);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                startForegroundService(serviceIntent);
-            } else {
-                startService(serviceIntent);
-            }
-        } catch (Exception e) {
-            Toast.makeText(this, "Shake service failed, using in-app mode", Toast.LENGTH_SHORT).show();
-            // Fallback to in-app shake detection if service fails
-            initializeShakeDetection();
         }
     }
 
@@ -420,20 +270,6 @@ public class MainActivity extends BaseActivity implements ShakeDetector.OnShakeL
         }
     }
 
-    @Override
-    protected void onPause() {
-        super.onPause();
-        // Background service continues running
-    }
-
-    @Override protected void onDestroy() {
-        super.onDestroy();
-        if (powerButtonReceiver != null) {
-            unregisterReceiver(powerButtonReceiver);
-        }
-        // Background service continues running
-    }
-
     private void checkLocationServiceStatus() {
         // Check if location service is enabled
         if (!LocationServiceChecker.isLocationServiceEnabled(this)) {
@@ -449,33 +285,29 @@ public class MainActivity extends BaseActivity implements ShakeDetector.OnShakeL
         }
     }
 
-    private void requestNotificationPermission() {
+    /** In one request: Android ignores a second one while the first is still on screen. */
+    private void requestAlertPermissions() {
+        List<String> missing = new ArrayList<>();
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) {
+            missing.add(Manifest.permission.SEND_SMS);
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATION_PERMISSION);
+            missing.add(Manifest.permission.POST_NOTIFICATIONS);
         }
-    }
-
-    private void requestSMSPermission() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.SEND_SMS}, REQ_SMS_PERMISSION);
-        }
-    }
-
-    private void requestMicrophonePermission() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC_PERMISSION);
+        if (!missing.isEmpty()) {
+            ActivityCompat.requestPermissions(this, missing.toArray(new String[0]), REQ_ALERT_PERMISSIONS);
         }
     }
 
     @Override public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == REQ_NOTIFICATION_PERMISSION && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            Toast.makeText(this, "Notification permission granted", Toast.LENGTH_SHORT).show();
-        } else if (requestCode == REQ_SMS_PERMISSION && (grantResults.length == 0 || grantResults[0] != PackageManager.PERMISSION_GRANTED)) {
-            Toast.makeText(this, "SMS permission denied.", Toast.LENGTH_LONG).show();
-        } else if (requestCode == REQ_MIC_PERMISSION && (grantResults.length == 0 || grantResults[0] != PackageManager.PERMISSION_GRANTED)) {
-            Toast.makeText(this, "Mic permission denied. Voice detection won't work.", Toast.LENGTH_LONG).show();
+        if (requestCode == REQ_ALERT_PERMISSIONS && !SmsGateway.isAllowed(this)) {
+            Toast.makeText(this, "SMS permission denied. An SOS cannot alert your contacts.", Toast.LENGTH_LONG).show();
+        } else if (requestCode == REQ_CAMERA_PERMISSION) {
+            boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            if (granted) VideoRecordingService.start(this);
+            else Toast.makeText(this, R.string.video_needs_camera, Toast.LENGTH_LONG).show();
         }
     }
 

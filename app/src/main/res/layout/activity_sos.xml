@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/sos_background"
+    android:fillViewport="true"
+    tools:context=".sos.SosActivity">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <TextView
+            android:id="@+id/tv_sos_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:accessibilityLiveRegion="assertive"
+            android:textColor="@color/white"
+            android:textSize="30sp"
+            android:textStyle="bold"
+            tools:text="@string/sos_sending_title" />
+
+        <TextView
+            android:id="@+id/tv_sos_subtitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:accessibilityLiveRegion="polite"
+            android:gravity="center"
+            android:textColor="@color/white"
+            android:textSize="18sp"
+            tools:text="Alerting Ma, Rahim" />
+
+        <!-- Before sending -->
+        <LinearLayout
+            android:id="@+id/group_countdown"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tv_sos_countdown"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:layout_marginBottom="24dp"
+                android:textColor="@color/white"
+                android:textSize="128sp"
+                android:textStyle="bold"
+                tools:text="10" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_sos_cancel"
+                style="@style/Widget.Material3.Button"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="80dp"
+                android:text="@string/sos_cancel"
+                android:textColor="@color/sos_background"
+                android:textSize="24sp"
+                app:backgroundTint="@color/white" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_sos_send_now"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:minHeight="64dp"
+                android:text="@string/sos_send_now"
+                android:textColor="@color/white"
+                android:textSize="20sp"
+                app:strokeColor="@color/white" />
+        </LinearLayout>
+
+        <!-- After sending -->
+        <LinearLayout
+            android:id="@+id/group_active"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone"
+            tools:visibility="visible">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_sos_allow_sms"
+                style="@style/Widget.Material3.Button"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:minHeight="64dp"
+                android:text="@string/sos_allow_sms"
+                android:textColor="@color/sos_background"
+                android:textSize="20sp"
+                android:visibility="gone"
+                app:backgroundTint="@color/white" />
+
+            <LinearLayout
+                android:id="@+id/list_sos_people"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:orientation="vertical" />
+
+            <TextView
+                android:id="@+id/tv_sos_location"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:textColor="@color/white"
+                android:textSize="16sp"
+                tools:text="@string/sos_location_searching" />
+
+            <TextView
+                android:id="@+id/tv_sos_live"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:textColor="@color/white"
+                android:textSize="16sp"
+                tools:text="@string/sos_live_on" />
+
+            <TextView
+                android:id="@+id/tv_sos_video"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:textColor="@color/white"
+                android:textSize="16sp"
+                tools:text="@string/sos_video_recording" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_sos_call"
+                style="@style/Widget.Material3.Button"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="32dp"
+                android:minHeight="72dp"
+                android:text="@string/sos_call_999"
+                android:textColor="@color/sos_background"
+                android:textSize="22sp"
+                app:backgroundTint="@color/white" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_sos_share"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:minHeight="56dp"
+                android:text="@string/sos_share"
+                android:textColor="@color/white"
+                android:textSize="18sp"
+                app:strokeColor="@color/white" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_sos_stop"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:minHeight="56dp"
+                android:text="@string/sos_stop"
+                android:textColor="@color/white"
+                android:textSize="18sp"
+                app:strokeColor="@color/white" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

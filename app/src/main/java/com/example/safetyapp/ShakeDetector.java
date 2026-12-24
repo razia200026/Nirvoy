@@ -4,6 +4,7 @@ import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
+import android.os.SystemClock;
 
 public class ShakeDetector implements SensorEventListener {
     private static final float SHAKE_THRESHOLD_GRAVITY = 2.7F;
@@ -11,7 +12,7 @@ public class ShakeDetector implements SensorEventListener {
     private static final int SHAKE_COUNT_RESET_TIME_MS = 3000;
 
     private final OnShakeListener listener;
-    private long mShakeTimestamp;
+    private long mShakeTimestamp = -SHAKE_COUNT_RESET_TIME_MS;
     private int mShakeCount;
 
     private int REQUIRED_SHAKE_COUNT = 3; // default
@@ -40,11 +41,12 @@ public class ShakeDetector implements SensorEventListener {
         float gY = y / SensorManager.GRAVITY_EARTH;
         float gZ = z / SensorManager.GRAVITY_EARTH;
 
-        float gForce = (float) Math.sqrt(gX * gX + gY * gY + gZ * gZ);
+        onForce((float) Math.sqrt(gX * gX + gY * gY + gZ * gZ), SystemClock.elapsedRealtime());
+    }
 
+    // Split out so the counting can be unit-tested without a sensor.
+    void onForce(float gForce, long now) {
         if (gForce > SHAKE_THRESHOLD_GRAVITY) {
-            final long now = System.currentTimeMillis();
-
             if (mShakeTimestamp + SHAKE_SLOP_TIME_MS > now) {
                 return;
             }

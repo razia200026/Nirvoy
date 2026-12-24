@@ -66,22 +66,22 @@ Nirvoy addresses these challenges through:
 #### 🆘 SOS Button
 - **One-tap activation** from main screen
 - **Visual feedback** with button animation
-- **Method selection** (SMS/WhatsApp)
-- **Countdown dialog** for false alarm prevention
+- **Countdown screen** (10 seconds by default) with Cancel and Send now
+- **Works without internet**: contacts, message and settings are kept on the phone
 
 #### 🤝 Shake Detection
-- **Triple shake pattern** (3 shakes within 2 seconds)
-- **Configurable sensitivity** (LOW, MEDIUM, HIGH)
+- **Triple shake pattern** (3 shakes, at most 3 seconds apart)
+- **Configurable shake count** (1 to 5, or off)
 - **Foreground service** for 24/7 monitoring
 - **Battery optimized** accelerometer sampling
 
 #### 🔘 Power Button Trigger
-- **Triple press detection** (3 presses within 1.5 seconds)
+- **Triple press detection** (3 presses, at most 1 second apart)
 - **Works when screen is off**
 - **Bypass lock screen** for emergency access
-- **Customizable press count**
+- **Customizable press count** (2 to 5, or off)
 
-#### 🎤 AI Voice Detection
+#### 🎤 AI Voice Detection (experimental, off by default)
 - **TensorFlow Lite ML models** for scream/distress detection
 - **Emergency keyword recognition** ("help", "emergency", etc.)
 - **Voice Activity Detection (VAD)** to reduce false positives
@@ -90,11 +90,11 @@ Nirvoy addresses these challenges through:
 ### 2. Location Services
 
 #### 📍 Live GPS Tracking
-- **2-second update intervals** for real-time tracking
+- **5-second update intervals**, every 30 seconds after the first 15 minutes of an SOS
 - **High accuracy mode** (8-15 meters in urban areas)
 - **Battery efficient** location requests
 - **Web-based tracking interface** at `https://safetyapp-2042f.web.app/track?id={shareId}`
-- **24-hour automatic cleanup** for privacy
+- **Links stop working after 24 hours** for privacy
 
 #### 🗺️ Safe Zones (Geofencing)
 - **Circular geofences** with configurable radius (50m - 5km)
@@ -123,8 +123,7 @@ Nirvoy addresses these challenges through:
 - **CameraX API** for modern camera implementation
 - **720p resolution @ 30 FPS**
 - **H.264/AAC encoding**
-- **Automatic Firebase Storage upload**
-- **Local caching** with auto-deletion
+- **Stays on the phone**, in Movies/Safety Evidence
 
 #### 🎙️ Audio Recording
 - **High-quality recording** (16kHz, 16-bit PCM)
@@ -137,7 +136,7 @@ Nirvoy addresses these challenges through:
 - 👤 **User Profile Management** with photo upload
 - 📞 **Emergency Contacts** management
 - 🏥 **ICE (In Case of Emergency)** information display
-- ⏲️ **Countdown Timer** (10 seconds) for false alarm cancellation
+- ⏲️ **Countdown Timer** (5, 10 or 30 seconds) for false alarm cancellation
 - 🔧 **Configurable Settings** for all detection methods
 - 🎯 **Personalized Voice Training** for improved accuracy
 
@@ -228,8 +227,10 @@ implementation("com.google.guava:guava:31.1-android")            // Guava (Camer
 ┌────────────────┴────────────────────────────────────────┐
 │              BUSINESS LOGIC LAYER                        │
 │        Managers, Helpers, Detectors, Algorithms          │
-│  • LiveLocationManager (Location Lifecycle)              │
-│  • EmergencyMessageHelper (SMS/WhatsApp)                 │
+│  • SosEngine (Countdown, Alerts, Follow-ups, Retries)    │
+│  • SmsGateway (SMS with real send/delivery results)      │
+│  • LiveLocationSession (Live page on the web)            │
+│  • EmergencyMessageHelper (Other messages)               │
 │  • EmergencyPhraseDetector (Voice Keywords)              │
 │  • ShakeDetector (Accelerometer Algorithm)               │
 └────────────────┬────────────────────────────────────────┘
@@ -237,11 +238,12 @@ implementation("com.google.guava:guava:31.1-android")            // Guava (Camer
 ┌────────────────┴────────────────────────────────────────┐
 │                  SERVICE LAYER                           │
 │      Background Services, Broadcast Receivers            │
-│  • LocationTrackingService (Foreground)                  │
-│  • VoiceDetectionService (Foreground)                    │
-│  • ShakeDetectionService (Foreground)                    │
+│  • SosService (Foreground): shake and power button       │
+│    triggers, and every SOS                               │
+│  • LocationTrackingService (Foreground, manual sharing)  │
+│  • VoiceDetectionService (Foreground, experimental)      │
 │  • VideoRecordingService (Foreground)                    │
-│  • PowerButtonReceiver, BootReceiver                     │
+│  • BootReceiver                                          │
 └────────────────┬────────────────────────────────────────┘
                  │
 ┌────────────────┴────────────────────────────────────────┐
@@ -254,134 +256,50 @@ implementation("com.google.guava:guava:31.1-android")            // Guava (Camer
 └─────────────────────────────────────────────────────────┘
 ```
 
-### Emergency Flow Diagram
+### Emergency Flow
 
-```
-┌─────────────────┐
-│  Emergency      │
-│  Trigger        │ (SOS/Shake/Voice/Power Button)
-└────────┬────────┘
-         ▼
-┌─────────────────┐
-│ Emergency       │
-│ Detection Logic │
-└────────┬────────┘
-         ▼
-┌─────────────────┐
-│ Countdown Dialog│ (10 seconds to cancel)
-│ PopupCountdown  │
-└────────┬────────┘
-         ▼
-         ├──────────────┬─────────────┬──────────────┐
-         ▼              ▼             ▼              ▼
-┌────────────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐
-│ Start Location │ │ Start    │ │ Fetch    │ │ Load     │
-│ Tracking       │ │ Video    │ │ Message  │ │ Contacts │
-│ Service        │ │ Recording│ │ Template │ │ List     │
-└────────┬───────┘ └─────┬────┘ └────┬─────┘ └─────┬────┘
-         └──────────────┬─────────────┴──────────────┘
-                        ▼
-                ┌───────────────┐
-                │ Generate      │
-                │ Tracking URL  │
-                └───────┬───────┘
-                        ▼
-                ┌───────────────┐
-                │ Send Alerts   │
-                │ SMS/WhatsApp  │
-                └───────┬───────┘
-                        ▼
-                ┌───────────────┐
-                │ Continue      │
-                │ Monitoring    │
-                └───────────────┘
-```
+Every trigger calls `SosService.trigger()`. From there on there is only one path:
+
+1. **Countdown** (`SosActivity`, over the lock screen). Location and video recording start here.
+2. **First alert** by SMS: name, message, Google Maps link with accuracy and time, battery level.
+   It uses only data stored on the phone, so it does not wait for the internet.
+3. **Live link** in a second SMS, as soon as the page exists on the server. If there was no position
+   yet, it follows here as well.
+4. **Retries** for every contact separately until the SMS is sent.
+5. **No internet?** Contacts get a new position by SMS when the user has moved more than 300 m,
+   at most every 5 minutes.
+
+The SOS runs until the user stops it, and resumes if Android kills the app in the meantime.
 
 ---
 
 ## 🎯 Emergency Trigger Mechanisms
 
-### 1. SOS Button Trigger
-
-**Location:** `MainActivity.java`
+All of them end in the same call, so they all behave the same:
 
 ```java
-// One-tap emergency activation
-sosButton.setOnClickListener(v -> {
-    Intent intent = new Intent(MainActivity.this, PopupCountdownActivity.class);
-    intent.putExtra("trigger_type", "SOS_BUTTON");
-    startActivity(intent);
-});
+SosService.trigger(context, SosTrigger.SHAKE); // or BUTTON, POWER_BUTTON, VOICE
 ```
 
-**Features:**
-- Immediate activation
-- Visual animation feedback
-- User selects communication method
+### 1. SOS Button
 
----
+**Location:** `MainActivity.java`. One tap starts the countdown.
 
 ### 2. Shake Detection
 
-**Location:** `service/ShakeDetectionService.java`
+**Location:** `ShakeDetector.java`, registered by `sos/TriggerSensors.java`
 
-**Algorithm:**
-```java
-// Shake detection algorithm
-float acceleration = (float) Math.sqrt(x*x + y*y + z*z);
-float delta = Math.abs(acceleration - lastAcceleration);
+- **Threshold:** 2.7 g
+- **Required shakes:** 3 (default, configurable, can be turned off)
+- **Between shakes:** at least 0.5 and at most 3 seconds
 
-if (delta > SHAKE_THRESHOLD) {
-    long currentTime = System.currentTimeMillis();
+### 3. Power Button
 
-    if (currentTime - lastShakeTime < SHAKE_WINDOW) {
-        shakeCount++;
-        if (shakeCount >= 3) {
-            triggerEmergency(); // Emergency triggered!
-        }
-    } else {
-        shakeCount = 1;
-    }
-    lastShakeTime = currentTime;
-}
-```
+**Location:** `sos/PowerPressDetector.java`, registered by `sos/TriggerSensors.java`
 
-**Configuration:**
-- **Detection Window:** 2000ms (2 seconds)
-- **Required Shakes:** 3
-- **Sampling Rate:** 50ms (SENSOR_DELAY_GAME)
-- **Service Type:** FOREGROUND_SERVICE_SPECIAL_USE
-
----
-
-### 3. Power Button Trigger
-
-**Location:** `PowerButtonReceiver.java`
-
-```java
-// Triple power button press detection
-@Override
-public void onReceive(Context context, Intent intent) {
-    if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
-        long currentTime = System.currentTimeMillis();
-
-        if (currentTime - lastPressTime < PRESS_WINDOW) {
-            pressCount++;
-            if (pressCount >= 3) {
-                triggerEmergency(context);
-            }
-        } else {
-            pressCount = 1;
-        }
-        lastPressTime = currentTime;
-    }
-}
-```
-
-**Configuration:**
-- **Detection Window:** 1500ms (1.5 seconds)
-- **Required Presses:** 3 (default, configurable)
-- **Works When:** Screen off/locked
+- **Required presses:** 3 (default, configurable, can be turned off)
+- **Between presses:** at most 1 second
+- **Works when:** the screen is off or locked, also after a restart of the phone
 
 ---
 
@@ -450,8 +368,7 @@ cd Safety-App
 
 3. **Enable Firebase Services**
    - **Authentication** → Enable Email/Password provider
-   - **Realtime Database** → Create database in test mode
-   - **Firebase Storage** → Create default bucket
+   - **Realtime Database** → Create database in **locked mode** (test mode lets anyone read all user data)
    - **Hosting** → Initialize for web tracking interface
 
 4. **Deploy Web Tracking Interface**
@@ -460,33 +377,11 @@ cd Safety-App
    firebase deploy --only hosting
    ```
 
-5. **Configure Database Rules**
+5. **Deploy the Database Rules**
 
-   Copy the following to Firebase Console → Realtime Database → Rules:
-
-   ```json
-   {
-     "rules": {
-       "Users": {
-         "$userId": {
-           ".read": "$userId === auth.uid",
-           ".write": "$userId === auth.uid"
-         }
-       },
-       "LiveLocations": {
-         "$shareId": {
-           ".read": true,
-           ".write": "auth != null && root.child('LiveLocations').child($shareId).child('userId').val() === auth.uid"
-         }
-       },
-       "EmergencyLogs": {
-         "$userId": {
-           ".read": "$userId === auth.uid",
-           ".write": "$userId === auth.uid"
-         }
-       }
-     }
-   }
+   The rules are in [`database.rules.json`](database.rules.json). Deploy them, never leave the database open:
+   ```bash
+   firebase deploy --only database
    ```
 
 ### Step 3: Build Project
@@ -533,7 +428,7 @@ Safety-App/
 │   │   ├── main/
 │   │   │   ├── java/com/example/safetyapp/
 │   │   │   │   │
-│   │   │   │   ├── 📁 Activities (15 files)
+│   │   │   │   ├── 📁 Activities
 │   │   │   │   │   ├── SplashActivity.java          # Entry point, permissions
 │   │   │   │   │   ├── MainActivity.java            # Main UI with SOS button
 │   │   │   │   │   ├── LoginActivity.java           # User authentication
@@ -544,14 +439,21 @@ Safety-App/
 │   │   │   │   │   ├── SafeZoneActivity.java        # Geofence management
 │   │   │   │   │   ├── AIVoiceActivity.java         # Voice detection config
 │   │   │   │   │   ├── InCaseEmergencyActivity.java # ICE information
-│   │   │   │   │   ├── PopupCountdownActivity.java  # Emergency countdown
 │   │   │   │   │   ├── EvidenceRecordingActivity.java # Recording UI
 │   │   │   │   │   ├── SettingsActivity.java        # App settings
 │   │   │   │   │   ├── VoiceEnrollmentActivity.java # Voice training
 │   │   │   │   │   └── ResetPasswordActivity.java   # Password recovery
 │   │   │   │   │
-│   │   │   │   ├── 📁 service/ (5 files)
-│   │   │   │   │   ├── ShakeDetectionService.java   # Accelerometer monitoring
+│   │   │   │   ├── 📁 sos/                          # Everything an SOS needs
+│   │   │   │   │   ├── SosService.java              # Triggers and running SOS (foreground service)
+│   │   │   │   │   ├── SosEngine.java               # The SOS itself, without Android classes
+│   │   │   │   │   ├── SosActivity.java             # Countdown and status screen
+│   │   │   │   │   ├── SosStore.java, SosSync.java  # Data on the phone, copied from Firebase
+│   │   │   │   │   ├── SmsGateway.java              # Sends SMS and reports the result
+│   │   │   │   │   ├── LiveLocationSession.java     # Live page on the web
+│   │   │   │   │   └── ...
+│   │   │   │   │
+│   │   │   │   ├── 📁 service/
 │   │   │   │   │   ├── VoiceDetectionService.java   # AI voice detection
 │   │   │   │   │   ├── VoiceMonitorService.java     # Alternative voice monitor
 │   │   │   │   │   ├── EmergencyService.java        # Emergency coordinator
@@ -574,11 +476,10 @@ Safety-App/
 │   │   │   │   │   └── EmergencyServiceAdapter.java # Service list adapter
 │   │   │   │   │
 │   │   │   │   ├── 📁 Core Classes
-│   │   │   │   │   ├── LiveLocationManager.java     # Location lifecycle manager
-│   │   │   │   │   ├── LocationTrackingService.java # GPS tracking service
+│   │   │   │   │   ├── NirvoyApp.java               # App start-up
+│   │   │   │   │   ├── LocationTrackingService.java # Location sharing started by hand
 │   │   │   │   │   ├── VideoRecordingService.java   # Background video recorder
 │   │   │   │   │   ├── ShakeDetector.java           # Shake detection algorithm
-│   │   │   │   │   ├── PowerButtonReceiver.java     # Power button events
 │   │   │   │   │   ├── BootReceiver.java            # Auto-start on boot
 │   │   │   │   │   ├── Contact.java                 # Contact data model
 │   │   │   │   │   ├── ContactUtils.java            # Contact utilities
@@ -655,8 +556,8 @@ Safety-App/
 <service android:name=".VoiceDetectionService"
          android:foregroundServiceType="microphone" />
 
-<service android:name=".service.ShakeDetectionService"
-         android:foregroundServiceType="specialUse" />
+<service android:name=".sos.SosService"
+         android:foregroundServiceType="specialUse|location" />
 
 <service android:name=".VideoRecordingService"
          android:foregroundServiceType="camera|microphone" />
@@ -666,99 +567,25 @@ Safety-App/
 
 ## ⚙️ How It Works
 
-### Emergency Detection Flow
-
-```
-┌──────────────────────────────────────────────────────────┐
-│ 1. USER CONFIGURES APP                                   │
-│    • Adds emergency contacts                             │
-│    • Customizes emergency message                        │
-│    • Enables detection methods (Shake/Voice/Power)       │
-└────────────────────────┬─────────────────────────────────┘
-                         ▼
-┌──────────────────────────────────────────────────────────┐
-│ 2. BACKGROUND MONITORING (If enabled)                    │
-│    • ShakeDetectionService monitors accelerometer        │
-│    • VoiceDetectionService listens for keywords          │
-│    • PowerButtonReceiver detects button presses          │
-└────────────────────────┬─────────────────────────────────┘
-                         ▼
-┌──────────────────────────────────────────────────────────┐
-│ 3. EMERGENCY TRIGGERED                                   │
-│    • SOS button pressed OR                               │
-│    • Triple shake detected OR                            │
-│    • Emergency keyword heard OR                          │
-│    • Triple power button press                           │
-└────────────────────────┬─────────────────────────────────┘
-                         ▼
-┌──────────────────────────────────────────────────────────┐
-│ 4. COUNTDOWN DIALOG (10 seconds)                         │
-│    • PopupCountdownActivity shows full-screen dialog     │
-│    • User can CANCEL false alarm                         │
-│    • If timeout → Proceed to emergency protocol          │
-└────────────────────────┬─────────────────────────────────┘
-                         ▼
-┌──────────────────────────────────────────────────────────┐
-│ 5. PARALLEL EMERGENCY ACTIONS                            │
-│    ┌───────────────┬────────────────┬─────────────────┐  │
-│    ▼               ▼                ▼                 ▼  │
-│  Start GPS      Start Video    Fetch Message     Load    │
-│  Tracking       Recording      Template          Contacts│
-│  (2s updates)   (60 seconds)   (Firebase)        (Local) │
-└────────────────────────┬─────────────────────────────────┘
-                         ▼
-┌──────────────────────────────────────────────────────────┐
-│ 6. GENERATE TRACKING URL                                 │
-│    • ShareId: {userId}_{timestamp}                       │
-│    • URL: https://safetyapp-2042f.web.app/track?id=...  │
-│    • Stored in Firebase Realtime Database                │
-└────────────────────────┬─────────────────────────────────┘
-                         ▼
-┌──────────────────────────────────────────────────────────┐
-│ 7. SEND EMERGENCY ALERTS                                 │
-│    • SMS to all emergency contacts                       │
-│    • WhatsApp messages (if selected)                     │
-│    • Message includes: Name, Location URL, Timestamp     │
-└────────────────────────┬─────────────────────────────────┘
-                         ▼
-┌──────────────────────────────────────────────────────────┐
-│ 8. CONTINUOUS MONITORING                                 │
-│    • GPS updates every 2 seconds                         │
-│    • Video upload to Firebase Storage                    │
-│    • User can manually stop tracking                     │
-│    • Auto-cleanup after 24 hours                         │
-└──────────────────────────────────────────────────────────┘
-```
+See [Emergency Flow](#emergency-flow) for what happens during an SOS.
 
 ### Location Tracking Details
 
-**Configuration:**
-```java
-LocationRequest locationRequest = LocationRequest.create()
-    .setInterval(2000)                     // 2 seconds
-    .setFastestInterval(1000)              // 1 second
-    .setPriority(LocationRequest.PRIORITY_HIGH_ACCURACY)
-    .setSmallestDisplacement(5.0f);        // 5 meters
-```
+Every position is used, together with its accuracy. Indoors that can be hundreds of metres, which is
+still far better than nothing. The live page shows the accuracy as a circle.
 
 **Firebase Data Structure:**
-```json
+```
 LiveLocations/
-  user123_1698765432000/
+  {shareId}/                 # 128 random bits, so a link cannot be guessed
     userId: "user123"
-    startTime: 1698765432000
-    active: true
+    startTime: 1698765432000 # Links stop working 24 hours after this
+    isActive: true
     currentLocation/
-      latitude: 12.9716
-      longitude: 77.5946
+      latitude: 23.8103
+      longitude: 90.4125
       timestamp: 1698765434000
       accuracy: 15.2
-      speed: 0.0
-    locationHistory/
-      1698765432000/
-        latitude: 12.9715
-        longitude: 77.5945
-        accuracy: 18.5
 ```
 
 ---
@@ -793,10 +620,10 @@ firebase-root/
 │
 ├── LiveLocations/
 │   └── {shareId}/
-│       ├── currentLocation/
-│       │   ├── latitude: 12.9716
-│       │   └── longitude: 77.5946
-│       └── locationHistory/...
+│       ├── userId, startTime, isActive
+│       └── currentLocation/
+│           ├── latitude: 23.8103
+│           └── longitude: 90.4125
 │
 └── EmergencyLogs/
     └── {userId}/
@@ -813,31 +640,17 @@ firebase-root/
 
 - ✅ **Firebase Authentication** with secure token management
 - ✅ **HTTPS/TLS** for all network communications
-- ✅ **Encrypted local storage** for sensitive data
 - ✅ **Location privacy** - only collected during emergencies
-- ✅ **24-hour automatic cleanup** of tracking data
+- ✅ **Tracking links expire** after 24 hours
 - ✅ **User-controlled** tracking duration
 
 ### Firebase Security Rules
 
-```json
-{
-  "rules": {
-    "Users": {
-      "$userId": {
-        ".read": "$userId === auth.uid",
-        ".write": "$userId === auth.uid"
-      }
-    },
-    "LiveLocations": {
-      "$shareId": {
-        ".read": true,
-        ".write": "auth != null"
-      }
-    }
-  }
-}
-```
+See [`database.rules.json`](database.rules.json):
+
+- Users can only read and write their own data.
+- Nobody can list live sessions. A session can be watched by anyone with its link, for 24 hours.
+- Only the person sharing can create, change or delete a session.
 
 ---
 
@@ -885,7 +698,7 @@ firebase-root/
 
 #### Shake Detection Not Working
 - ✅ Check if service is running (notification visible)
-- ✅ Adjust sensitivity in Settings
+- ✅ Check in Settings that Shake Count is not Off
 - ✅ Shake device more vigorously
 
 #### App Killed in Background

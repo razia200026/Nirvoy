@@ -3,13 +3,82 @@
     <string name="app_name">নির্ভয়</string>
     <string name="welcome_message">Welcome to নির্ভয়!</string>
 
+    <!-- SOS: countdown -->
+    <string name="sos_sending_title">Sending SOS</string>
+    <string name="sos_countdown_hint">Tap Cancel if this was a mistake</string>
+    <string name="sos_alerting">Alerting %1$s</string>
+    <string name="sos_cancel">Cancel</string>
+    <string name="sos_send_now">Send now</string>
+    <string name="sos_back_hint">The SOS is still counting down. Tap Cancel to stop it.</string>
+
+    <!-- SOS: active -->
+    <string name="sos_active_title">SOS active</string>
+    <string name="sos_alerted_count">%1$d of %2$d contacts alerted</string>
+    <string name="sos_no_contacts">No emergency contacts saved. Call 999 or share the alert yourself.</string>
+    <string name="sos_needs_sms_permission">Alerts are not going out: SMS is not allowed. Tap to fix.</string>
+    <string name="sos_allow_sms">Allow SMS</string>
+    <string name="sos_call_999">Call 999</string>
+    <string name="sos_share">Share on WhatsApp</string>
+    <string name="sos_stop">Stop SOS</string>
+    <string name="sos_stop_question">Stop sending alerts and sharing your location?</string>
+    <string name="sos_keep_going">Keep going</string>
+    <string name="delivery_waiting">Waiting</string>
+    <string name="delivery_sending">Sending…</string>
+    <string name="delivery_sent">Sent</string>
+    <string name="delivery_delivered">Delivered</string>
+    <string name="delivery_retrying">Not sent yet, trying again</string>
+    <string name="delivery_no_permission">SMS not allowed</string>
+    <string name="sos_location_searching">Location: searching…</string>
+    <string name="sos_location_off">Location: not allowed or turned off</string>
+    <string name="sos_location_found">Location: within %1$d m, %2$s</string>
+    <string name="sos_live_waiting">Live link: waiting for internet</string>
+    <string name="sos_live_on">Live link: on</string>
+    <string name="sos_live_failed">Live link: not available, location goes by SMS</string>
+    <string name="sos_video_recording">Video: recording</string>
+    <string name="sos_video_saved">Video: saved on this phone</string>
+    <string name="sos_video_off">Video: not recording</string>
+
+    <!-- Protection in the background -->
+    <string name="channel_guard">Protection</string>
+    <string name="channel_sos">SOS</string>
+    <string name="guard_title">Protection is on</string>
+    <string name="guard_both">Shake %1$d times or press power %2$d times to send an SOS</string>
+    <string name="guard_shake">Shake %1$d times to send an SOS</string>
+    <string name="guard_power">Press power %1$d times to send an SOS</string>
+    <string name="guard_no_contacts">Add an emergency contact so an SOS can reach someone</string>
+
+    <!-- Video -->
+    <string name="video_recording_title">Recording video</string>
+    <string name="video_recording_text">Stops by itself after 60 seconds</string>
+    <string name="video_stop">Stop recording</string>
+    <string name="video_saved_title">Video saved</string>
+    <string name="video_saved_text">It is only on this phone, in Movies/Safety Evidence</string>
+    <string name="video_needs_camera">Allow the camera to record video</string>
+
+    <!-- Voice trigger -->
+    <string name="voice_experimental">Voice trigger (experimental)</string>
+    <string name="voice_warning">This is an experiment. It can miss a real call for help, and normal talk can set it off. It uses your phone\'s speech recognition, which may send audio to its provider.\n\nRely on the SOS button, shaking or the power button instead.</string>
+    <string name="voice_enable">Turn on</string>
+    <string name="voice_paused_title">Voice trigger is paused</string>
+    <string name="voice_paused_text">Your phone restarted. Open the app to turn it back on.</string>
+
+    <!-- Messages -->
+    <string name="share_location_message">I\'m sharing my location with you: %1$s</string>
+    <string name="message_no_contacts">Add an emergency contact first</string>
+    <string name="message_allow_sms">Allow SMS, then send again</string>
+    <string name="message_sending">Sending to %1$d contacts…</string>
+    <string name="message_sent">Sent to all %1$d contacts</string>
+    <string name="message_partly_sent">Sent to %1$d of %2$d contacts</string>
+
     <string-array name="press_count_options">
+        <item>Off</item>
         <item>2</item>
         <item>3</item>
         <item>4</item>
         <item>5</item>
     </string-array>
     <string-array name="shake_count_options">
+        <item>Off</item>
         <item>1</item>
         <item>2</item>
         <item>3</item>

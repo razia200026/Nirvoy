@@ -16,4 +16,10 @@
         <item name="android:windowLightStatusBar">false</item>
         <!-- Light icons on dark status bar -->
     </style>
+
+    <style name="Theme.SafetyApp.Sos">
+        <item name="android:windowBackground">@color/sos_background</item>
+        <item name="android:statusBarColor">@color/sos_background</item>
+        <item name="android:navigationBarColor">@color/sos_background</item>
+    </style>
 </resources>

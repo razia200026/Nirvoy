@@ -19,3 +19,6 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+# Firebase fills these classes by field and method name, which R8 would otherwise rename.
+-keepattributes Signature
+-keep class com.example.safetyapp.Contact { *; }

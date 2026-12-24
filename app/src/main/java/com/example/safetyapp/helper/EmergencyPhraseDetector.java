@@ -69,14 +69,6 @@ public class EmergencyPhraseDetector {
         "আমি হারিয়ে যেতে চাই", "কেউ শুনবে না আমাকে"
     };
 
-    // Category 5: Hidden / Coded SOS (context-sensitive)
-    private static final String[] CODED_SOS_KEYWORDS = {
-        // English
-        "i'm fine", "i'm with a friend", "can you call me now", "bring my red file",
-        // Bangla
-        "আমি ঠিক আছি", "আমি একজনের সঙ্গে আছি", "আমাকে ফোন দাও এখনই", "লাল ফাইলটা নিয়ে আসো"
-    };
-
     // Combined emergency keywords array for backward compatibility
     private static final String[] EMERGENCY_KEYWORDS = combineAllKeywords();
 
@@ -90,8 +82,7 @@ public class EmergencyPhraseDetector {
      */
     private static String[] combineAllKeywords() {
         int totalLength = COMMON_SOS_KEYWORDS.length + FEAR_PANIC_KEYWORDS.length +
-                         ATTACK_THREAT_KEYWORDS.length + EMOTIONAL_DISTRESS_KEYWORDS.length +
-                         CODED_SOS_KEYWORDS.length;
+                         ATTACK_THREAT_KEYWORDS.length + EMOTIONAL_DISTRESS_KEYWORDS.length;
 
         String[] combined = new String[totalLength];
         int index = 0;
@@ -106,9 +97,6 @@ public class EmergencyPhraseDetector {
         index += ATTACK_THREAT_KEYWORDS.length;
 
         System.arraycopy(EMOTIONAL_DISTRESS_KEYWORDS, 0, combined, index, EMOTIONAL_DISTRESS_KEYWORDS.length);
-        index += EMOTIONAL_DISTRESS_KEYWORDS.length;
-
-        System.arraycopy(CODED_SOS_KEYWORDS, 0, combined, index, CODED_SOS_KEYWORDS.length);
 
         return combined;
     }
@@ -299,13 +287,6 @@ public class EmergencyPhraseDetector {
         for (String keyword : EMOTIONAL_DISTRESS_KEYWORDS) {
             if (lowerText.contains(keyword.toLowerCase())) {
                 return "Emotional Distress";
-            }
-        }
-
-        // Check Coded SOS category (these should be treated carefully)
-        for (String keyword : CODED_SOS_KEYWORDS) {
-            if (lowerText.contains(keyword.toLowerCase())) {
-                return "Coded SOS";
             }
         }
 

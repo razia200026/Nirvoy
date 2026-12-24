@@ -45,6 +45,12 @@ android {
         }
     }
 
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
+
     // Optimize packaging
     packagingOptions {
         resources {
@@ -105,4 +111,6 @@ dependencies {
     // Guava for ListenableFuture (required by CameraX)
     implementation ("com.google.guava:guava:31.1-android")
 
+    testImplementation(libs.junit)
+    testImplementation ("org.robolectric:robolectric:4.14.1")
 }

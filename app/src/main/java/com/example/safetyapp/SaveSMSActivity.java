@@ -19,6 +19,9 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.safetyapp.adapter.ContactsAdapter;
+import com.example.safetyapp.sos.SosService;
+import com.example.safetyapp.sos.SosStore;
+import com.example.safetyapp.sos.SosSync;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.database.*;
@@ -41,6 +44,12 @@ public class SaveSMSActivity extends BaseActivity {
     private EditText etEmergencyMessage;
     private Spinner spinnerCountdown;
 
+    /** What each position in the countdown spinner stands for. */
+    private static final int[] COUNTDOWNS = {5, 10, 30, 0};
+
+    private SosStore store;
+    private ValueEventListener contactsListener;
+
     private static final int REQUEST_CONTACT_PERMISSION = 1001;
     private static final int REQUEST_PICK_CONTACT = 1002;
 
@@ -60,6 +69,7 @@ public class SaveSMSActivity extends BaseActivity {
 
         dbRef = FirebaseDatabase.getInstance().getReference("Users")
                 .child(currentUser.getUid()).child("emergencyContacts");
+        store = SosStore.get(this);
 
         // Views
         btnAddContact = findViewById(R.id.btn_add_contact);
@@ -74,7 +84,10 @@ public class SaveSMSActivity extends BaseActivity {
         rvContacts.setAdapter(adapter);
 
         loadEmergencyContacts();
-        loadSavedMessage();
+        etEmergencyMessage.setText(store.message());
+        for (int i = 0; i < COUNTDOWNS.length; i++) {
+            if (COUNTDOWNS[i] == store.countdownSeconds()) spinnerCountdown.setSelection(i);
+        }
 
         btnAddContact.setOnClickListener(this::showContactOptionsMenu);
 
@@ -85,14 +98,10 @@ public class SaveSMSActivity extends BaseActivity {
                 return;
             }
 
-            int countdownSeconds;
-            switch (spinnerCountdown.getSelectedItemPosition()) {
-                case 1: countdownSeconds = 5; break;
-                case 2: countdownSeconds = 10; break;
-                case 3: countdownSeconds = 30; break;
-                case 4: countdownSeconds = 0; break;
-                default: countdownSeconds = 5; break;
-            }
+            int countdownSeconds = COUNTDOWNS[spinnerCountdown.getSelectedItemPosition()];
+            store.setMessage(message);
+            store.setCountdownSeconds(countdownSeconds);
+            Toast.makeText(this, "Message & Countdown saved", Toast.LENGTH_SHORT).show();
 
             DatabaseReference userRef = FirebaseDatabase.getInstance()
                     .getReference("Users")
@@ -103,41 +112,18 @@ public class SaveSMSActivity extends BaseActivity {
             updateMap.put("countdown_timer_seconds", countdownSeconds);
 
             userRef.updateChildren(updateMap)
-                    .addOnSuccessListener(unused -> Toast.makeText(this, "Message & Countdown saved", Toast.LENGTH_SHORT).show())
-                    .addOnFailureListener(e -> Toast.makeText(this, "Failed to save data", Toast.LENGTH_SHORT).show());
-        });
-    }
-
-    private void loadSavedMessage() {
-        DatabaseReference userRef = FirebaseDatabase.getInstance().getReference("Users").child(currentUser.getUid());
-        userRef.child("emergency_message_template").addListenerForSingleValueEvent(new ValueEventListener() {
-            @Override
-            public void onDataChange(@NonNull DataSnapshot snapshot) {
-                if (snapshot.exists()) {
-                    String savedMessage = snapshot.getValue(String.class);
-                    etEmergencyMessage.setText(savedMessage);
-                }
-            }
-
-            @Override
-            public void onCancelled(@NonNull DatabaseError error) {
-                Toast.makeText(SaveSMSActivity.this, "Failed to load saved message", Toast.LENGTH_SHORT).show();
-            }
+                    .addOnFailureListener(e -> Toast.makeText(this, "Saved on this phone, but not in your account", Toast.LENGTH_LONG).show());
         });
     }
 
     private void loadEmergencyContacts() {
-        dbRef.addValueEventListener(new ValueEventListener() {
+        contactsListener = dbRef.addValueEventListener(new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
                 contacts.clear();
-                for (DataSnapshot contactSnapshot : snapshot.getChildren()) {
-                    Contact contact = contactSnapshot.getValue(Contact.class);
-                    if (contact != null) {
-                        contact.setId(contactSnapshot.getKey());
-                        contacts.add(contact);
-                    }
-                }
+                contacts.addAll(SosSync.readContacts(snapshot));
+                store.setContacts(contacts); // Also when offline, so an SOS can use them right away.
+                SosService.refresh(SaveSMSActivity.this);
                 adapter.notifyDataSetChanged();
                 tvNoContacts.setVisibility(contacts.isEmpty() ? View.VISIBLE : View.GONE);
             }
@@ -147,6 +133,12 @@ public class SaveSMSActivity extends BaseActivity {
                 Toast.makeText(SaveSMSActivity.this, "Failed to load contacts", Toast.LENGTH_SHORT).show();
             }
         });
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (contactsListener != null) dbRef.removeEventListener(contactsListener);
     }
 
     private void showContactOptionsMenu(View anchor) {
