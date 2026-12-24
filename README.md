@@ -56,6 +56,7 @@ Nirvoy addresses these challenges through:
 - ✅ **Evidence Collection** - 60-second video/audio recording
 - ✅ **Background Operation** - Reliable foreground services with battery optimization
 - ✅ **Web-Based Tracking** - No app installation required for emergency contacts
+- ✅ **Bangla and English**, light and dark mode
 
 ---
 
@@ -64,9 +65,9 @@ Nirvoy addresses these challenges through:
 ### 1. Emergency Alert Systems
 
 #### 🆘 SOS Button
-- **One-tap activation** from main screen
-- **Visual feedback** with button animation
-- **Countdown screen** (10 seconds by default) with Cancel and Send now
+- **A tap** starts the countdown (10 seconds by default) with Cancel and Send now
+- **Holding it for 2 seconds** sends the SOS right away
+- **A status card** above it says whether an SOS would work, and fixes what is missing
 - **Works without internet**: contacts, message and settings are kept on the phone
 
 #### 🤝 Shake Detection
@@ -92,7 +93,8 @@ Nirvoy addresses these challenges through:
 - **5-second update intervals**, every 30 seconds after the first 15 minutes of an SOS
 - **High accuracy mode** (8-15 meters in urban areas)
 - **Battery efficient** location requests
-- **Web-based tracking interface** at `https://safetyapp-2042f.web.app/track?id={shareId}`
+- **Web-based tracking interface** at `https://safetyapp-2042f.web.app/track?id={shareId}`: how old and how
+  exact the position is, the battery level, Google Maps and call buttons, in Bangla and English
 - **Links stop working after 24 hours** for privacy
 
 #### 🗺️ Safe Zones (Geofencing) — planned, not built yet
@@ -104,16 +106,17 @@ Nirvoy addresses these challenges through:
 ### 3. Communication Systems
 
 #### 📱 SMS Alert System
-- **Bulk SMS** to multiple emergency contacts
-- **Custom message templates** stored in Firebase
-- **Automatic location URL inclusion**
-- **Delivery status tracking**
+- **SMS to all emergency contacts**, in the language of the app
+- **Your own message**, with a preview of the exact SMS
+- **Google Maps link** with accuracy and time, and the battery level
+- **Delivery status** per contact during an SOS
 - **Retry mechanism** for failed sends
+- **Test button** per contact
 
 #### 💬 WhatsApp Integration
-- **Direct WhatsApp messaging** via API
-- **Pre-filled emergency message**
-- **Fallback to SMS** if unavailable
+- **Opens WhatsApp** with the message filled in; the user picks the chats
+- **Other apps** are offered if WhatsApp is not installed
+- During an SOS the SMS go out by themselves, WhatsApp is an extra
 
 ### 4. Evidence Collection
 
@@ -122,21 +125,20 @@ Nirvoy addresses these challenges through:
 - **CameraX API** for modern camera implementation
 - **720p resolution @ 30 FPS**
 - **H.264/AAC encoding**
+- **With sound**, if the microphone is allowed
 - **Stays on the phone**, in Movies/Safety Evidence
-
-#### 🎙️ Audio Recording
-- **High-quality recording** (16kHz, 16-bit PCM)
-- **Continuous recording** during emergency
-- **Automatic noise reduction**
-- **Compressed AAC format**
 
 ### 5. Additional Features
 
-- 👤 **User Profile Management** with photo upload
-- 📞 **Emergency Contacts** management
-- 🏥 **ICE (In Case of Emergency)** information display
-- ⏲️ **Countdown Timer** (5, 10 or 30 seconds) for false alarm cancellation
-- 🔧 **Configurable Settings** for all detection methods
+- 🚀 **Guided start** after the first login: a contact, the message, the permissions, and a test alert
+- 🔑 **PIN to stop an SOS** (optional), so that nobody else can end it
+- 👤 **Profile** with photo and medical details: blood group, allergies, illnesses and medicines
+- 📞 **Emergency Contacts**, picked from the phone or typed in
+- ☎️ **Emergency numbers** in Bangladesh
+- ✅ **"I'm safe"** message to all contacts
+- ⏲️ **Countdown Timer** (5, 10 or 30 seconds, or none) for false alarm cancellation
+- 🌍 **Bangla and English**, as on the phone or chosen in the app
+- 🌙 **Light and dark mode**
 
 ---
 
@@ -145,51 +147,25 @@ Nirvoy addresses these challenges through:
 ### **Core Technologies**
 | Component | Technology | Version |
 |-----------|-----------|---------|
-| **Language** | Java | JDK 11+ |
-| **Platform** | Android | API 24-35 |
+| **Language** | Java 8 | built with JDK 17 or later |
 | **Min SDK** | Android 7.0 (Nougat) | API 24 |
-| **Target SDK** | Android 14 | API 34 |
-| **Compile SDK** | Android 15 | API 35 |
-| **Build System** | Gradle (Kotlin DSL) | 7.0+ |
+| **Target and compile SDK** | Android 16 | API 36 |
+| **Build System** | Gradle (Kotlin DSL) | 8.11.1 |
 
-### **Backend & Cloud Services**
-```kotlin
-// Firebase Platform
-implementation(platform("com.google.firebase:firebase-bom:32.7.0"))
-implementation("com.google.firebase:firebase-auth")              // Authentication
-implementation("com.google.firebase:firebase-database:21.0.0")   // Realtime Database
-// Firebase Hosting for live tracking web interface
-```
+### **Libraries**
 
-### **Google Play Services**
-```kotlin
-implementation("com.google.android.gms:play-services-location:21.3.0")  // GPS Tracking
-implementation("com.google.android.gms:play-services-auth:21.3.0")      // Google Sign-In
-```
+| Library | Used for |
+|---------|----------|
+| Firebase Authentication and Realtime Database | Accounts, contacts, live location |
+| Google Play services Location | Position |
+| Google Play services Auth | Google Sign-In |
+| CameraX | Video recording |
+| Material Components (Material 3), AppCompat | Design, dark mode, language per app |
+| Android Image Cropper | Profile photo |
 
-### **Camera & Media**
-```kotlin
-// CameraX - Modern Camera API
-implementation("androidx.camera:camera-core:1.3.1")
-implementation("androidx.camera:camera-camera2:1.3.1")
-implementation("androidx.camera:camera-lifecycle:1.3.1")
-implementation("androidx.camera:camera-video:1.3.1")
-implementation("androidx.camera:camera-view:1.3.1")
-```
-
-### **UI & Design**
-```kotlin
-implementation("com.google.android.material:material:1.9.0")      // Material Design
-implementation("androidx.appcompat:appcompat:1.6.1")              // AppCompat
-implementation("androidx.constraintlayout:constraintlayout:2.1.4") // ConstraintLayout
-implementation("com.vanniktech:android-image-cropper:4.5.0")      // Image Cropper
-```
-
-### **Utilities & Support**
-```kotlin
-implementation("androidx.lifecycle:lifecycle-service:2.6.2")      // Lifecycle Service
-implementation("com.google.guava:guava:31.1-android")            // Guava (CameraX dependency)
-```
+The versions are in [`app/build.gradle.kts`](app/build.gradle.kts) and
+[`gradle/libs.versions.toml`](gradle/libs.versions.toml). The tracking page runs on Firebase Hosting and
+uses Leaflet with OpenStreetMap.
 
 ---
 
@@ -200,10 +176,11 @@ implementation("com.google.guava:guava:31.1-android")            // Guava (Camer
 ```
 ┌─────────────────────────────────────────────────────────┐
 │                 PRESENTATION LAYER                       │
-│     Activities, Fragments, UI Components, Adapters       │
-│  • MainActivity (SOS Button & Navigation)                │
-│  • LiveLocation (GPS Tracking UI)                        │
-│  • ProfileActivity, SettingsActivity, etc.               │
+│     Activities, Fragments, UI Components                 │
+│  • MainActivity (Home, Contacts, Profile, Settings)      │
+│  • SosActivity (Countdown and running SOS)               │
+│  • OnboardingActivity (Guided start)                     │
+│  • ScreenActivity (All other screens)                    │
 └────────────────┬────────────────────────────────────────┘
                  │
 ┌────────────────┴────────────────────────────────────────┐
@@ -212,7 +189,7 @@ implementation("com.google.guava:guava:31.1-android")            // Guava (Camer
 │  • SosEngine (Countdown, Alerts, Follow-ups, Retries)    │
 │  • SmsGateway (SMS with real send/delivery results)      │
 │  • LiveLocationSession (Live page on the web)            │
-│  • EmergencyMessageHelper (Other messages)               │
+│  • SmsBatch (Test, "I'm safe", shared location)          │
 │  • EmergencyPhraseDetector (Voice Keywords)              │
 │  • ShakeDetector (Accelerometer Algorithm)               │
 └────────────────┬────────────────────────────────────────┘
@@ -264,7 +241,8 @@ SosService.trigger(context, SosTrigger.SHAKE); // or BUTTON, POWER_BUTTON, VOICE
 
 ### 1. SOS Button
 
-**Location:** `MainActivity.java`. One tap starts the countdown.
+**Location:** `ui/SosButton.java`, on `ui/HomeFragment.java`. A tap starts the countdown, holding it for
+2 seconds sends the SOS right away.
 
 ### 2. Shake Detection
 
@@ -286,7 +264,7 @@ SosService.trigger(context, SosTrigger.SHAKE); // or BUTTON, POWER_BUTTON, VOICE
 
 ### 4. Voice (experimental)
 
-**Location:** `VoiceDetectionService.java` in the background, `AIVoiceActivity.java` while its screen is open
+**Location:** `VoiceDetectionService.java` in the background, `ui/VoiceFragment.java` while its screen is open
 
 It listens for sound, then uses the phone's speech recognition to look for a phrase such as "help" or
 "বাঁচাও". It is off by default: it can miss a real call for help, and normal talk can set it off.
@@ -297,10 +275,9 @@ It listens for sound, then uses the phone's speech recognition to look for a phr
 
 ### Prerequisites
 
-- ✅ **Android Studio** Arctic Fox (2020.3.1) or later
-- ✅ **JDK** 11 or higher
-- ✅ **Android SDK** Platform 34 (Android 14)
-- ✅ **Gradle** 7.0+
+- ✅ **Android Studio** Meerkat (2024.3.1) or later
+- ✅ **JDK** 17 or higher
+- ✅ **Android SDK** Platform 36
 - ✅ **Firebase Account** ([console.firebase.google.com](https://console.firebase.google.com))
 
 ### Step 1: Clone Repository
@@ -322,7 +299,8 @@ cd Safety-App
    - Place in `Safety-App/app/` directory
 
 3. **Enable Firebase Services**
-   - **Authentication** → Enable Email/Password provider
+   - **Authentication** → Enable Email/Password and Google. Google also needs the SHA-1 of your signing
+     key under Project settings
    - **Realtime Database** → Create database in **locked mode** (test mode lets anyone read all user data)
    - **Hosting** → Initialize for web tracking interface
 
@@ -353,24 +331,25 @@ cd Safety-App
 gradlew.bat assembleDebug
 
 # Linux/Mac
-./gradlew assembleDebug
+sh gradlew assembleDebug
+
+# Tests
+sh gradlew testDebugUnitTest
 ```
 
 ### Step 4: Install APK
 
 ```bash
 # Connect Android device via USB with USB debugging enabled
-adb install app/build/outputs/apk/debug/app-debug.apk
+adb install app/build/outputs/apk/debug/app-universal-debug.apk
 ```
 
 ### Step 5: Configure Application
 
-1. **Launch App** and log in → go through the checklist "Get ready for an SOS"
-2. **Sign Up/Login** using email
-3. **Add Emergency Contacts** in Settings
-4. **Customize Emergency Message**
-5. **Enable Detection Services** (Shake, Voice, Power Button)
-6. **Test Emergency Trigger** (countdown enabled for safety)
+1. **Sign up or log in**
+2. **Follow the four steps**: emergency contact, message and countdown, permissions, test alert
+3. **Home** shows "SOS is ready" when nothing is missing
+4. **Settings** has the other choices: shake and power button, PIN, language, appearance
 
 ---
 
@@ -385,18 +364,24 @@ Safety-App/
 │   │   │   │   │
 │   │   │   │   ├── 📁 Activities
 │   │   │   │   │   ├── SplashActivity.java          # Entry point
-│   │   │   │   │   ├── MainActivity.java            # Main UI with SOS button
 │   │   │   │   │   ├── LoginActivity.java           # User authentication
 │   │   │   │   │   ├── SignupActivity.java          # User registration
-│   │   │   │   │   ├── ProfileActivity.java         # Profile management
-│   │   │   │   │   ├── LiveLocation.java            # Live tracking UI
-│   │   │   │   │   ├── SaveSMSActivity.java         # Emergency contacts
-│   │   │   │   │   ├── SafeZoneActivity.java        # "I'm safe" message
-│   │   │   │   │   ├── AIVoiceActivity.java         # Voice detection config
-│   │   │   │   │   ├── InCaseEmergencyActivity.java # Emergency phone numbers
-│   │   │   │   │   ├── SettingsActivity.java        # App settings
-│   │   │   │   │   ├── SetupActivity.java           # Permission checklist
-│   │   │   │   │   └── ResetPasswordActivity.java   # Password recovery
+│   │   │   │   │   ├── ResetPasswordActivity.java   # Password recovery
+│   │   │   │   │   ├── OnboardingActivity.java      # The four steps after the first login
+│   │   │   │   │   ├── MainActivity.java            # The four tabs
+│   │   │   │   │   ├── ScreenActivity.java          # Shows one of the screens listed in ui/Screen.java
+│   │   │   │   │   └── BaseActivity.java            # Base class of screens for signed-in users
+│   │   │   │   │
+│   │   │   │   ├── 📁 ui/                           # The content of the screens
+│   │   │   │   │   ├── HomeFragment.java            # Status, SOS button, quick actions
+│   │   │   │   │   ├── ContactsFragment.java        # Emergency contacts
+│   │   │   │   │   ├── ProfileFragment.java         # Own and medical details
+│   │   │   │   │   ├── SettingsFragment.java        # Settings
+│   │   │   │   │   ├── MessageFragment.java         # Message and countdown
+│   │   │   │   │   ├── SetupFragment.java           # Permission checklist
+│   │   │   │   │   ├── SosButton.java               # Tap or hold
+│   │   │   │   │   ├── PinDialog.java               # PIN to stop an SOS
+│   │   │   │   │   └── ...
 │   │   │   │   │
 │   │   │   │   ├── 📁 sos/                          # Everything an SOS needs
 │   │   │   │   │   ├── SosService.java              # Triggers and running SOS (foreground service)
@@ -408,38 +393,27 @@ Safety-App/
 │   │   │   │   │   └── ...
 │   │   │   │   │
 │   │   │   │   ├── 📁 helper/
-│   │   │   │   │   ├── EmergencyMessageHelper.java  # SMS/WhatsApp sender
-│   │   │   │   │   ├── PhoneNumbers.java            # Checks and completes phone numbers
-│   │   │   │   │   ├── EmergencyPhraseDetector.java # Keyword detection
-│   │   │   │   │   ├── EmergencyIntentClassifier.java # Intent classification
-│   │   │   │   │   ├── EmergencyTypeDetector.java   # Emergency categorization
-│   │   │   │   │   └── BackgroundKeywordDetector.java # Background keywords
+│   │   │   │   │   ├── PhoneNumbers.java            # Checks, completes and calls phone numbers
+│   │   │   │   │   ├── LocationServiceChecker.java  # Is location switched on?
+│   │   │   │   │   └── ...                          # Phrases of the experimental voice trigger
 │   │   │   │   │
-│   │   │   │   ├── 📁 adapter/
-│   │   │   │   │   └── ContactsAdapter.java         # Contact list adapter
-│   │   │   │   │
-│   │   │   │   ├── 📁 Core Classes
-│   │   │   │   │   ├── NirvoyApp.java               # App start-up
-│   │   │   │   │   ├── UserProfile.java             # The user's own details in Firebase
-│   │   │   │   │   ├── LocationTrackingService.java # Location sharing started by hand
-│   │   │   │   │   ├── VideoRecordingService.java   # Background video recorder
-│   │   │   │   │   ├── VoiceDetectionService.java   # Voice trigger (experimental)
-│   │   │   │   │   ├── ShakeDetector.java           # Shake detection algorithm
-│   │   │   │   │   ├── BootReceiver.java            # Auto-start on boot
-│   │   │   │   │   ├── Contact.java                 # Contact data model
-│   │   │   │   │   └── BaseActivity.java            # Base activity class
-│   │   │   │   │
-│   │   │   │   └── 📁 ui/theme/ (Kotlin files)
-│   │   │   │       ├── Color.kt                     # Color definitions
-│   │   │   │       ├── Theme.kt                     # App theme
-│   │   │   │       └── Type.kt                      # Typography
+│   │   │   │   └── 📁 Core Classes
+│   │   │   │       ├── NirvoyApp.java               # App start-up
+│   │   │   │       ├── UserProfile.java             # The user's own details in Firebase
+│   │   │   │       ├── LocationTrackingService.java # Location sharing started by hand
+│   │   │   │       ├── VideoRecordingService.java   # Background video recorder
+│   │   │   │       ├── VoiceDetectionService.java   # Voice trigger (experimental)
+│   │   │   │       ├── ShakeDetector.java           # Shake detection algorithm
+│   │   │   │       ├── BootReceiver.java            # Auto-start on boot
+│   │   │   │       └── Contact.java                 # Contact data model
 │   │   │   │
 │   │   │   ├── 📁 res/
-│   │   │   │   ├── layout/          # XML layouts (15+ files)
+│   │   │   │   ├── layout/          # XML layouts
 │   │   │   │   ├── drawable/        # Icons, images, vectors
-│   │   │   │   ├── values/          # Strings, colors, styles
-│   │   │   │   ├── anim/            # Animations
-│   │   │   │   └── xml/             # Preferences, file paths
+│   │   │   │   ├── values/          # English texts, colors, styles
+│   │   │   │   ├── values-bn/       # Bangla texts
+│   │   │   │   ├── values-night/    # Colors of the dark mode
+│   │   │   │   └── xml/             # Languages, backup rules, file paths
 │   │   │   │
 │   │   │   └── AndroidManifest.xml  # App configuration
 │   │   │
@@ -464,7 +438,7 @@ Safety-App/
 
 ## 🔒 Permissions Required
 
-The app opens without demanding anything. After the first login, `SetupActivity` lists what an SOS
+The app opens without demanding anything. After the first login, the third step lists what an SOS
 needs, with a reason and a button for each. It stays available under Settings → Permissions.
 
 | Permission | Purpose | For an SOS |
@@ -507,19 +481,7 @@ See [Emergency Flow](#emergency-flow) for what happens during an SOS.
 Every position is used, together with its accuracy. Indoors that can be hundreds of metres, which is
 still far better than nothing. The live page shows the accuracy as a circle.
 
-**Firebase Data Structure:**
-```
-LiveLocations/
-  {shareId}/                 # 128 random bits, so a link cannot be guessed
-    userId: "user123"
-    startTime: 1698765432000 # Links stop working 24 hours after this
-    isActive: true
-    currentLocation/
-      latitude: 23.8103
-      longitude: 90.4125
-      timestamp: 1698765434000
-      accuracy: 15.2
-```
+See [Database Design](#-database-design) for how it is stored.
 
 ---
 
@@ -532,38 +494,39 @@ firebase-root/
 │
 ├── Users/
 │   └── {userId}/
-│       ├── profile/
-│       │   ├── name: "John Doe"
-│       │   ├── email: "john@example.com"
-│       │   ├── phone: "+1234567890"
-│       │   └── createdAt: 1698765432000
-│       │
+│       ├── name: "Jane Doe"
+│       ├── email: "jane@example.com"
+│       ├── mobile: "+8801711111111"
+│       ├── address: "Dhaka"
+│       ├── photoBase64: "/9j/4AAQ..."
+│       ├── medical/
+│       │   ├── bloodGroup: "O+"
+│       │   └── allergies, conditions, medicines
 │       ├── emergencyContacts/
-│       │   ├── {contactId}/
-│       │   │   ├── name: "Jane Doe"
-│       │   │   ├── phone: "+1234567891"
-│       │   │   └── isPrimary: true
-│       │
-│       ├── emergencyMessage/
-│       │   └── message: "I need help!"
-│       │
-│       └── settings/
-│           ├── shakeDetectionEnabled: true
-│           └── countdownDuration: 10
+│       │   └── {contactId}/
+│       │       ├── name: "John Doe"
+│       │       └── phone: "+8801811111111"
+│       ├── emergency_message_template: "I need help!"
+│       └── countdown_timer_seconds: 10
 │
-├── LiveLocations/
-│   └── {shareId}/
-│       ├── userId, startTime, isActive
-│       └── currentLocation/
-│           ├── latitude: 23.8103
-│           └── longitude: 90.4125
-│
-└── EmergencyLogs/
-    └── {userId}/
-        └── {logId}/
-            ├── triggerType: "shake"
-            └── timestamp: 1698765432000
+└── LiveLocations/
+    └── {shareId}/                    # 128 random bits, so a link cannot be guessed
+        ├── userId: "user123"
+        ├── name, phone               # Shown on the live page
+        ├── isSos: true               # false when shared by hand
+        ├── startTime: 1698765432000  # Links stop working 24 hours after this
+        ├── isActive: true
+        ├── endTime: 1698769032000
+        └── currentLocation/
+            ├── latitude: 23.8103
+            ├── longitude: 90.4125
+            ├── accuracy: 15.2        # In metres
+            ├── battery: 45
+            ├── timestamp: 1698765434000
+            └── publishedAt: 1698765435000  # Time of the server
 ```
+
+All other settings (shake, power button, PIN, language, appearance) stay on the phone.
 
 ---
 
@@ -573,7 +536,9 @@ firebase-root/
 
 - ✅ **Firebase Authentication** with secure token management
 - ✅ **HTTPS/TLS** for all network communications
-- ✅ **Location privacy** - only collected during emergencies
+- ✅ **Location privacy** - only collected during an SOS, or while the user shares it
+- ✅ **Medical details** - only visible to the user
+- ✅ **PIN** - stored as a salted hash, on the phone only
 - ✅ **Tracking links expire** after 24 hours
 - ✅ **User-controlled** tracking duration
 
@@ -597,7 +562,7 @@ See [`database.rules.json`](database.rules.json):
 | **Location Accuracy (Urban)** | 8-15 meters |
 | **Battery Drain (24h, all services)** | ~18% |
 | **Cold Start Time** | 1.2 seconds |
-| **APK Size** (release, arm64) | 14 MB |
+| **APK Size** (release, arm64) | 5.6 MB |
 
 ---
 
@@ -607,9 +572,8 @@ See [`database.rules.json`](database.rules.json):
 
 - 📱 **Home Screen Widget** - Quick SOS access
 - ⌚ **Wearable Integration** - Android Wear support
-- 🌍 **Multi-language Support** - Regional languages
 - 💬 **Two-way Communication** - Contact responses
-- 🏥 **Medical Information** - ICE data sharing
+- 🏥 **Medical card** on the lock screen
 - 🤖 **AI Emergency Classification** - Auto-detect emergency type
 
 ---
@@ -631,7 +595,7 @@ See [`database.rules.json`](database.rules.json):
 
 #### Shake Detection Not Working
 - ✅ Check if service is running (notification visible)
-- ✅ Check in Settings that Shake Count is not Off
+- ✅ Check in Settings that "Shake to send an SOS" is not Off
 - ✅ Shake device more vigorously
 
 #### App Killed in Background
@@ -658,7 +622,7 @@ We welcome contributions! Please:
 - **Email:** shraboni.diit@gmail.com
 - **Project Type:** Educational/Research
 - **Version:** 1.0.0
-- **Last Updated:** January 2025
+- **Last Updated:** December 2026
 
 ---
 
@@ -707,7 +671,7 @@ services (911, 112, etc.) when in immediate danger.
 
 ---
 
-**Version 1.0.0** | **Last Updated: January 2025**
+**Version 1.0.0** | **Last Updated: December 2026**
 
 Made with ❤️ for a safer world
 
