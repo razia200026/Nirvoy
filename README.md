@@ -562,7 +562,7 @@ See [`database.rules.json`](database.rules.json):
 | **Location Accuracy (Urban)** | 8-15 meters |
 | **Battery Drain (24h, all services)** | ~18% |
 | **Cold Start Time** | 1.2 seconds |
-| **APK Size** (release, arm64) | 5.6 MB |
+| **APK Size** (release, arm64) | 3.5 MB |
 
 ---
 
