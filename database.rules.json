@@ -1,16 +1,37 @@
 {
   "rules": {
+    ".read": false,
+    ".write": false,
+
     "Users": {
       "$uid": {
-        ".read": "$uid === auth.uid",
-        ".write": "$uid === auth.uid"
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
       }
     },
+
     "LiveLocations": {
-      "$sessionId": {
-        ".read": true,
-        ".write": "auth != null",
-        ".indexOn": ["startTime"]
+      // Nobody can list sessions, except a user looking up their own.
+      ".read": "auth != null && query.orderByChild === 'userId' && query.equalTo === auth.uid",
+      ".indexOn": ["userId"],
+
+      "$shareId": {
+        // Anyone holding the link can watch, for 24 hours after sharing started.
+        ".read": "data.child('startTime').isNumber() && data.child('startTime').val() > now - 86400000",
+
+        // Only the person sharing can create, update or delete their session.
+        ".write": "auth != null && (data.exists() ? data.child('userId').val() === auth.uid : newData.child('userId').val() === auth.uid)",
+        ".validate": "newData.hasChildren(['userId', 'startTime'])",
+
+        "userId": {
+          ".validate": "newData.val() === auth.uid"
+        },
+        "startTime": {
+          ".validate": "newData.isNumber()"
+        },
+        "currentLocation": {
+          ".validate": "newData.child('latitude').isNumber() && newData.child('longitude').isNumber()"
+        }
       }
     }
   }

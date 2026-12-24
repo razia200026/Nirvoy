@@ -100,6 +100,7 @@
 
         let map;
         let currentMarker;
+        let accuracyCircle;
         let pathCoordinates = [];
         let pathLine;
 
@@ -127,6 +128,14 @@
             currentMarker = L.marker([lat, lng], { icon: redIcon }).addTo(map);
             currentMarker.bindPopup('<b>Current Location</b>').openPopup();
 
+            // Shows how precise the position is; indoors it can be off by hundreds of metres
+            accuracyCircle = L.circle([lat, lng], {
+                radius: 0,
+                color: '#ef4444',
+                weight: 1,
+                fillOpacity: 0.12
+            }).addTo(map);
+
             // Create green path line for movement
             pathLine = L.polyline(pathCoordinates, {
                 color: '#10b981',
@@ -136,10 +145,22 @@
             }).addTo(map);
         }
 
+        function showUnavailable() {
+            clearTimeout(connectionTimeout);
+            clearTimeout(sessionCheckTimeout);
+            document.getElementById('status').innerHTML = '<span style="color:#ef4444">⚫ Link not available</span>';
+            document.getElementById('status').className = 'status-ended';
+            document.getElementById('lastUpdate').textContent = map
+                ? 'This link has expired. The map shows the last position received.'
+                : 'This link has expired or is not valid. Links stop working after 24 hours.';
+            document.getElementById('lastUpdate').style.color = '#ef4444';
+        }
+
         // Listen for location updates from Firebase
         const locationRef = database.ref('LiveLocations/' + shareId + '/currentLocation');
         let hasReceivedLocation = false;
         let connectionTimeout;
+        let sessionCheckTimeout;
 
         // Set a timeout to show error if no location received within 30 seconds
         connectionTimeout = setTimeout(() => {
@@ -170,6 +191,7 @@
 
                 // Update red marker to new position
                 currentMarker.setLatLng(newLatLng);
+                accuracyCircle.setLatLng(newLatLng).setRadius(data.accuracy || 0);
                 currentMarker.bindPopup('<b>Current Location</b><br>Updated: ' + new Date(timestamp).toLocaleTimeString()).openPopup();
 
                 // Add to green path
@@ -181,15 +203,16 @@
 
                 // Update timestamp with normal color
                 const date = new Date(timestamp);
+                const approximate = data.accuracy > 100
+                    ? ' (approximate, within ' + Math.round(data.accuracy) + ' m)' : '';
                 document.getElementById('lastUpdate').textContent =
-                    'Updated: ' + date.toLocaleTimeString();
+                    'Updated: ' + date.toLocaleTimeString() + approximate;
                 document.getElementById('lastUpdate').style.color = '#6b7280';
             }
-        });
+        }, showUnavailable);
 
         // Check if tracking session exists and is active
         const sessionRef = database.ref('LiveLocations/' + shareId);
-        let sessionCheckTimeout;
 
         // Check if session exists within 10 seconds
         sessionCheckTimeout = setTimeout(() => {
@@ -202,7 +225,7 @@
                         document.getElementById('status').innerHTML = '<span style="color:#ef4444">⚫ Session Not Found</span>';
                         document.getElementById('status').className = 'status-ended';
                     }
-                });
+                }, showUnavailable);
             }
         }, 10000);
 
@@ -216,14 +239,7 @@
             } else if (snapshot.val() === true && hasReceivedLocation) {
                 clearTimeout(sessionCheckTimeout);
             }
-        });
-
-        // Handle connection errors
-        locationRef.on('error', (error) => {
-            console.error('Firebase error:', error);
-            document.getElementById('lastUpdate').textContent = 'Connection error. Please check your internet connection.';
-            document.getElementById('lastUpdate').style.color = '#ef4444';
-        });
+        }, showUnavailable);
     </script>
 </body>
 </html>
