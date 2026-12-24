@@ -1,245 +1,244 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Live Location Tracker</title>
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="robots" content="noindex">
+    <meta name="referrer" content="no-referrer">
+    <title>নির্ভয়</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
+        :root {
+            color-scheme: light dark;
+            --surface: #fdf8ff; --text: #1c1b20; --muted: #48454f; --line: #c9c5d0;
+            --primary: #5245a1; --on-primary: #ffffff;
+            --warn: #ffe7c7; --on-warn: #442b00; --sos: #b71c1c; --on-sos: #ffffff;
         }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --surface: #1c1b20; --text: #e5e1e9; --muted: #c9c5d0; --line: #48454f;
+                --primary: #c8bfff; --on-primary: #30285f; --warn: #4a3208; --on-warn: #ffddb0;
+            }
+        }
+        * { box-sizing: border-box; margin: 0; }
+        html, body { height: 100%; }
         body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+            display: flex; flex-direction: column;
+            font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Bengali", sans-serif;
+            background: var(--surface); color: var(--text);
         }
-        #map {
-            width: 100%;
-            height: 100vh;
+        #map { flex: 1; min-height: 0; background: var(--line); z-index: 0; }
+        #panel {
+            padding: 16px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+            border-top: 1px solid var(--line); overflow-y: auto; max-height: 60%;
         }
-        .info-box {
-            position: absolute;
-            top: 10px;
-            left: 50%;
-            transform: translateX(-50%);
-            background: white;
-            padding: 12px 20px;
-            border-radius: 12px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
-            z-index: 1000;
-            text-align: center;
+        #inner { max-width: 640px; margin: 0 auto; }
+        header { display: flex; align-items: center; gap: 8px; }
+        h1 { flex: 1; min-width: 0; font-size: 20px; line-height: 1.3; overflow-wrap: anywhere; }
+        .sos header { background: var(--sos); color: var(--on-sos); border-radius: 12px; padding: 4px 8px 4px 16px; margin-bottom: 8px; }
+        #updated { font-weight: 600; margin-top: 4px; }
+        #details { color: var(--muted); }
+        #notice:empty { display: none; }
+        #notice { background: var(--warn); color: var(--on-warn); border-radius: 12px; padding: 12px 16px; margin-top: 12px; }
+        #actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+        #actions a {
+            flex: 1 1 140px; min-height: 48px; padding: 8px 16px; border-radius: 24px; text-align: center;
+            display: flex; align-items: center; justify-content: center; text-decoration: none; font-weight: 600;
+            border: 1px solid var(--primary); color: var(--primary);
         }
-        .status-live {
-            color: #ef4444;
-            font-weight: bold;
-            font-size: 14px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-        }
-        .pulse {
-            width: 8px;
-            height: 8px;
-            background: #ef4444;
-            border-radius: 50%;
-            animation: pulse 1.5s infinite;
-        }
-        @keyframes pulse {
-            0%, 100% { opacity: 1; transform: scale(1); }
-            50% { opacity: 0.5; transform: scale(1.2); }
-        }
-        .status-ended {
-            color: #6b7280;
-            font-weight: bold;
-            font-size: 14px;
-        }
-        .time {
-            color: #6b7280;
-            font-size: 12px;
-            margin-top: 5px;
-        }
+        #actions a.main { background: var(--primary); color: var(--on-primary); }
+        #actions a.emergency { background: var(--sos); border-color: var(--sos); color: var(--on-sos); }
+        a:focus-visible, button:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+        #language { background: none; border: 0; color: var(--primary); font: inherit; font-weight: 600; min-height: 48px; min-width: 48px; padding: 0 8px; cursor: pointer; }
+        .sos #language { color: var(--on-sos); }
+        [hidden] { display: none !important; }
     </style>
 </head>
 <body>
-    <div class="info-box">
-        <div class="status-live" id="status">
-            <span class="pulse"></span>
-            Live Tracking
+    <div id="map" role="region" aria-label="Map"></div>
+    <main id="panel">
+        <div id="inner">
+            <header>
+                <h1 id="title" aria-live="polite"></h1>
+                <button id="language" type="button"></button>
+            </header>
+            <p id="updated"></p>
+            <p id="details"></p>
+            <p id="notice" role="status"></p>
+            <div id="actions">
+                <a id="call999" class="emergency" href="tel:999" hidden></a>
+                <a id="maps" class="main" target="_blank" rel="noopener" hidden></a>
+                <a id="call" hidden></a>
+            </div>
         </div>
-        <div class="time" id="lastUpdate">Connecting...</div>
-    </div>
-    <div id="map"></div>
+    </main>
 
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/9.0.0/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/9.0.0/firebase-database-compat.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
     <script>
-        const urlParams = new URLSearchParams(window.location.search);
-        const shareId = urlParams.get('id');
-
-        if (!shareId) {
-            document.body.innerHTML = '<div style="padding:20px;text-align:center;"><h2>Invalid tracking link</h2><p>Please check your link and try again.</p></div>';
-            throw new Error('No shareId provided');
-        }
-
-        // Firebase configuration
-        const firebaseConfig = {
-            apiKey: "AIzaSyAu_zOKuB4-pU_iRFEjpHeNLLQMMmz6K30",
-            authDomain: "safetyapp-2042f.firebaseapp.com",
-            databaseURL: "https://safetyapp-2042f-default-rtdb.firebaseio.com",
-            projectId: "safetyapp-2042f",
-            storageBucket: "safetyapp-2042f.firebasestorage.app",
-            messagingSenderId: "551439184857",
-            appId: "1:551439184857:android:46ee289047761b1d895fc8"
+        const TEXTS = {
+            en: {
+                other: 'বাংলা', someone: 'Someone',
+                sos: n => n + ' sent an SOS', shares: n => n + ' is sharing their location', ended: n => n + ' has stopped sharing',
+                connecting: 'Connecting…', waiting: 'Waiting for the first position…',
+                updated: a => 'Updated ' + a + ' ago', now: 'Updated just now',
+                seconds: n => n + ' seconds', minutes: n => n + ' min', hours: n => n + ' h',
+                within: d => 'Within ' + d, meters: n => n + ' m', kilometers: n => n + ' km', battery: n => 'battery ' + n + '%',
+                stale: 'No news for a while. The phone may be off or without internet. This is the last known position.',
+                endedNotice: 'The map shows the last position that was shared.',
+                unavailable: 'This link does not work right now',
+                unavailableNotice: 'Either it has expired, because links stop working after 24 hours, or the phone has not been online yet. This page keeps trying.',
+                incomplete: 'This link is not complete', incompleteNotice: 'Copy the whole link from the message and open it again.',
+                offline: 'You are offline. The position may be out of date.',
+                broken: 'The page could not load completely. Check your internet connection and reload it.',
+                maps: 'Open in Google Maps', call: n => 'Call ' + n, call999: 'Call 999 (Bangladesh)'
+            },
+            bn: {
+                other: 'English', someone: 'কেউ একজন',
+                sos: n => n + ' SOS পাঠিয়েছেন', shares: n => n + ' লোকেশন শেয়ার করছেন', ended: n => n + ' শেয়ার করা বন্ধ করেছেন',
+                connecting: 'সংযোগ হচ্ছে…', waiting: 'প্রথম লোকেশনের অপেক্ষায়…',
+                updated: a => a + ' আগে হালনাগাদ', now: 'এইমাত্র হালনাগাদ',
+                seconds: n => n + ' সেকেন্ড', minutes: n => n + ' মিনিট', hours: n => n + ' ঘণ্টা',
+                within: d => d + '-এর মধ্যে', meters: n => n + ' মিটার', kilometers: n => n + ' কিমি', battery: n => 'ব্যাটারি ' + n + '%',
+                stale: 'কিছুক্ষণ ধরে নতুন তথ্য নেই। ফোনটি বন্ধ বা ইন্টারনেট ছাড়া থাকতে পারে। এটি শেষ জানা অবস্থান।',
+                endedNotice: 'ম্যাপে শেষ শেয়ার করা অবস্থান দেখা যাচ্ছে।',
+                unavailable: 'লিংকটি এখন কাজ করছে না',
+                unavailableNotice: 'হয় এর মেয়াদ শেষ, কারণ ২৪ ঘণ্টা পর লিংক আর কাজ করে না, নয়তো ফোনটি এখনো ইন্টারনেটে যুক্ত হয়নি। এই পেজ চেষ্টা চালিয়ে যাচ্ছে।',
+                incomplete: 'লিংকটি সম্পূর্ণ নয়', incompleteNotice: 'বার্তা থেকে পুরো লিংকটি কপি করে আবার খুলুন।',
+                offline: 'আপনি অফলাইনে আছেন। অবস্থানটি পুরোনো হতে পারে।',
+                broken: 'পেজটি পুরোপুরি লোড হয়নি। ইন্টারনেট সংযোগ দেখে আবার লোড করুন।',
+                maps: 'Google Maps-এ খুলুন', call: n => n + '-কে কল করুন', call999: '৯৯৯-এ কল করুন'
+            }
         };
+        const STALE_MS = 2 * 60 * 1000;
+        const RETRY_MS = 15 * 1000;
+        const $ = id => document.getElementById(id);
 
-        firebase.initializeApp(firebaseConfig);
-        const database = firebase.database();
+        let language = (navigator.language || '').startsWith('bn') ? 'bn' : 'en';
+        let session = null;      // name, phone, isSos, isActive
+        let position = null;     // latitude, longitude, accuracy, battery, publishedAt
+        let unavailable = false; // Expired, or nothing there yet
+        let incomplete = false;  // The address has no usable ID
+        let broken = false;      // The database script did not load
+        let clockOffset = 0;     // This device's clock can be wrong. The server's counts.
+        let map, marker, circle, path;
 
-        let map;
-        let currentMarker;
-        let accuracyCircle;
-        let pathCoordinates = [];
-        let pathLine;
+        const number = (value, digits = 0) =>
+            new Intl.NumberFormat(language === 'bn' ? 'bn-BD' : 'en', { maximumFractionDigits: digits }).format(value);
 
-        // Red marker icon for current location
-        const redIcon = L.icon({
-            iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
-            shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
-            iconSize: [25, 41],
-            iconAnchor: [12, 41],
-            popupAnchor: [1, -34],
-            shadowSize: [41, 41]
-        });
-
-        function initMap(lat, lng) {
-            // Initialize map with OpenStreetMap tiles
-            map = L.map('map').setView([lat, lng], 17);
-
-            // Add OpenStreetMap tiles (looks like Google Maps)
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                attribution: '© OpenStreetMap contributors',
-                maxZoom: 19
-            }).addTo(map);
-
-            // Create red marker for current location
-            currentMarker = L.marker([lat, lng], { icon: redIcon }).addTo(map);
-            currentMarker.bindPopup('<b>Current Location</b>').openPopup();
-
-            // Shows how precise the position is; indoors it can be off by hundreds of metres
-            accuracyCircle = L.circle([lat, lng], {
-                radius: 0,
-                color: '#ef4444',
-                weight: 1,
-                fillOpacity: 0.12
-            }).addTo(map);
-
-            // Create green path line for movement
-            pathLine = L.polyline(pathCoordinates, {
-                color: '#10b981',
-                weight: 4,
-                opacity: 0.8,
-                smoothFactor: 1
-            }).addTo(map);
+        function age(ms) {
+            const t = TEXTS[language], seconds = Math.max(0, Math.round(ms / 1000));
+            if (seconds < 5) return null;
+            if (seconds < 90) return t.seconds(number(seconds));
+            return seconds < 5400 ? t.minutes(number(Math.round(seconds / 60))) : t.hours(number(Math.round(seconds / 3600)));
         }
 
-        function showUnavailable() {
-            clearTimeout(connectionTimeout);
-            clearTimeout(sessionCheckTimeout);
-            document.getElementById('status').innerHTML = '<span style="color:#ef4444">⚫ Link not available</span>';
-            document.getElementById('status').className = 'status-ended';
-            document.getElementById('lastUpdate').textContent = map
-                ? 'This link has expired. The map shows the last position received.'
-                : 'This link has expired or is not valid. Links stop working after 24 hours.';
-            document.getElementById('lastUpdate').style.color = '#ef4444';
+        /** Only touches the page when something changed, or screen readers repeat it every time. */
+        function setText(id, text) {
+            if ($(id).textContent !== text) $(id).textContent = text;
         }
 
-        // Listen for location updates from Firebase
-        const locationRef = database.ref('LiveLocations/' + shareId + '/currentLocation');
-        let hasReceivedLocation = false;
-        let connectionTimeout;
-        let sessionCheckTimeout;
+        function link(id, text, href) {
+            $(id).hidden = !text;
+            if (text) setText(id, text);
+            if (href) $(id).href = href;
+        }
 
-        // Set a timeout to show error if no location received within 30 seconds
-        connectionTimeout = setTimeout(() => {
-            if (!hasReceivedLocation) {
-                document.getElementById('lastUpdate').textContent =
-                    'Waiting for location data... Please ensure location sharing is active on the device.';
-                document.getElementById('lastUpdate').style.color = '#f59e0b';
+        /** Draws the whole panel from the variables above. Names are only ever set as plain text. */
+        function show() {
+            const t = TEXTS[language];
+            const name = session && session.name ? String(session.name) : t.someone;
+            const ended = !!session && session.isActive === false;
+            const isSos = !!session && session.isSos === true && !ended && !unavailable;
+            const old = position ? Date.now() + clockOffset - (position.publishedAt || position.timestamp) : 0;
+            document.documentElement.lang = language;
+            setText('language', t.other);
+            $('language').lang = language === 'en' ? 'bn' : 'en';
+            $('inner').className = isSos ? 'sos' : '';
+            setText('title', incomplete ? t.incomplete : unavailable ? t.unavailable : !session ? t.connecting
+                : ended ? t.ended(name) : isSos ? t.sos(name) : t.shares(name));
+            document.title = $('title').textContent;
+
+            const since = position && age(old);
+            setText('updated', position ? (since ? t.updated(since) : t.now) : session && !ended && !unavailable ? t.waiting : '');
+            const facts = [];
+            if (position && position.accuracy) facts.push(t.within(position.accuracy >= 1000
+                ? t.kilometers(number(position.accuracy / 1000, 1)) : t.meters(number(Math.max(5, Math.round(position.accuracy))))));
+            if (position && position.battery !== undefined) facts.push(t.battery(number(position.battery)));
+            setText('details', facts.join(', '));
+
+            setText('notice', broken ? t.broken : incomplete ? t.incompleteNotice : unavailable ? t.unavailableNotice
+                : ended && position ? t.endedNotice
+                : !navigator.onLine ? t.offline : !ended && position && old > STALE_MS ? t.stale : '');
+
+            link('call999', isSos && t.call999);
+            link('maps', position && t.maps, position && 'https://www.google.com/maps/search/?api=1&query='
+                + encodeURIComponent(position.latitude + ',' + position.longitude));
+            const phone = session && String(session.phone || '').replace(/[^+0-9]/g, '');
+            link('call', phone && !unavailable && t.call(name), phone && 'tel:' + phone);
+        }
+
+        function showOnMap() {
+            const here = [position.latitude, position.longitude];
+            if (!map) {
+                map = L.map('map').setView(here, 16);
+                L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', maxZoom: 19
+                }).addTo(map);
+                circle = L.circle(here, { radius: 0, color: '#5245a1', weight: 1, fillOpacity: 0.15 }).addTo(map);
+                path = L.polyline([], { color: '#5245a1', weight: 4, opacity: 0.7 }).addTo(map);
+                marker = L.circleMarker(here, { radius: 9, color: '#ffffff', weight: 3, fillColor: '#c62828', fillOpacity: 1 }).addTo(map);
             }
-        }, 30000);
+            marker.setLatLng(here);
+            circle.setLatLng(here).setRadius(position.accuracy || 0);
+            path.addLatLng(here);
+            if (!map.getBounds().pad(-0.2).contains(here)) map.panTo(here); // Leaves the map alone while someone looks around.
+        }
 
-        locationRef.on('value', (snapshot) => {
-            const data = snapshot.val();
+        $('language').addEventListener('click', () => { language = language === 'en' ? 'bn' : 'en'; show(); });
+        window.addEventListener('online', show);
+        window.addEventListener('offline', show);
+        setInterval(show, 5000);
 
-            if (data && data.latitude && data.longitude) {
-                hasReceivedLocation = true;
-                clearTimeout(connectionTimeout);
-
-                const lat = data.latitude;
-                const lng = data.longitude;
-                const timestamp = data.timestamp;
-
-                // Initialize map on first location
-                if (!map) {
-                    initMap(lat, lng);
+        const shareId = new URLSearchParams(location.search).get('id');
+        if (!shareId || /[.#$\[\]\/]/.test(shareId)) {
+            incomplete = true;
+        } else if (!window.firebase || !firebase.database) {
+            broken = true;
+        } else {
+            firebase.initializeApp({
+                apiKey: "AIzaSyAu_zOKuB4-pU_iRFEjpHeNLLQMMmz6K30",
+                authDomain: "safetyapp-2042f.firebaseapp.com",
+                databaseURL: "https://safetyapp-2042f-default-rtdb.firebaseio.com",
+                projectId: "safetyapp-2042f",
+                appId: "1:551439184857:android:46ee289047761b1d895fc8"
+            });
+            const database = firebase.database();
+            database.ref('.info/serverTimeOffset').on('value', offset => { clockOffset = offset.val() || 0; });
+            const watch = () => database.ref('LiveLocations/' + shareId).on('value', snapshot => {
+                const data = snapshot.val();
+                unavailable = !data;
+                session = data || session;
+                const next = data && data.currentLocation;
+                if (next && typeof next.latitude === 'number' && typeof next.longitude === 'number') {
+                    const moved = !position || next.latitude !== position.latitude || next.longitude !== position.longitude
+                        || next.accuracy !== position.accuracy;
+                    position = next;
+                    if (moved && window.L) showOnMap();
                 }
-
-                const newLatLng = [lat, lng];
-
-                // Update red marker to new position
-                currentMarker.setLatLng(newLatLng);
-                accuracyCircle.setLatLng(newLatLng).setRadius(data.accuracy || 0);
-                currentMarker.bindPopup('<b>Current Location</b><br>Updated: ' + new Date(timestamp).toLocaleTimeString()).openPopup();
-
-                // Add to green path
-                pathCoordinates.push(newLatLng);
-                pathLine.setLatLngs(pathCoordinates);
-
-                // Center map on current location
-                map.panTo(newLatLng);
-
-                // Update timestamp with normal color
-                const date = new Date(timestamp);
-                const approximate = data.accuracy > 100
-                    ? ' (approximate, within ' + Math.round(data.accuracy) + ' m)' : '';
-                document.getElementById('lastUpdate').textContent =
-                    'Updated: ' + date.toLocaleTimeString() + approximate;
-                document.getElementById('lastUpdate').style.color = '#6b7280';
-            }
-        }, showUnavailable);
-
-        // Check if tracking session exists and is active
-        const sessionRef = database.ref('LiveLocations/' + shareId);
-
-        // Check if session exists within 10 seconds
-        sessionCheckTimeout = setTimeout(() => {
-            if (!hasReceivedLocation) {
-                sessionRef.once('value', (snapshot) => {
-                    if (!snapshot.exists()) {
-                        document.getElementById('lastUpdate').textContent =
-                            'Tracking session not found. The link may be invalid or expired.';
-                        document.getElementById('lastUpdate').style.color = '#ef4444';
-                        document.getElementById('status').innerHTML = '<span style="color:#ef4444">⚫ Session Not Found</span>';
-                        document.getElementById('status').className = 'status-ended';
-                    }
-                }, showUnavailable);
-            }
-        }, 10000);
-
-        sessionRef.child('isActive').on('value', (snapshot) => {
-            if (snapshot.val() === false) {
-                clearTimeout(connectionTimeout);
-                clearTimeout(sessionCheckTimeout);
-                document.getElementById('status').innerHTML = '<span style="color:#6b7280">⚫ Tracking Ended</span>';
-                document.getElementById('status').className = 'status-ended';
-                document.getElementById('lastUpdate').textContent = 'Location sharing has ended';
-            } else if (snapshot.val() === true && hasReceivedLocation) {
-                clearTimeout(sessionCheckTimeout);
-            }
-        }, showUnavailable);
+                show();
+            }, () => {
+                // The server refuses links that have expired, and those of a phone it has not heard from yet.
+                unavailable = true;
+                show();
+                setTimeout(watch, RETRY_MS);
+            });
+            watch();
+        }
+        show();
     </script>
 </body>
 </html>
