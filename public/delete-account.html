@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Delete your Nirvoy account</title>
+    <meta name="description" content="How to delete your account of the safety app Nirvoy, and everything stored in it.">
+    <meta property="og:title" content="Delete your Nirvoy account">
+    <meta property="og:description" content="How to delete your account of the safety app Nirvoy, and everything stored in it.">
+    <meta property="og:image" content="https://nirvoy-app.web.app/icon.png">
+    <link rel="icon" href="/icon.png">
+    <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+    <header>
+        <a href="/"><img src="/icon.png" width="44" height="44" alt="">Nirvoy</a>
+        <button id="language" type="button" hidden></button>
+    </header>
+    <main>
+        <h1 lang="en">Delete account and data</h1>
+        <h1 lang="bn">অ্যাকাউন্ট ও তথ্য মুছুন</h1>
+        <p lang="en">This deletes your Nirvoy account and everything stored in it: name, mobile number, address, photo, medical details, emergency contacts, message and shared locations. Nobody can bring them back. Google removes the login from its backups within 180 days. Videos and SMS on your phone stay there.</p>
+        <p lang="bn">এতে আপনার নির্ভয় অ্যাকাউন্ট ও এতে রাখা সবকিছু মুছে যায়: নাম, মোবাইল নম্বর, ঠিকানা, ছবি, চিকিৎসা তথ্য, জরুরি কন্টাক্ট, বার্তা ও শেয়ার করা লোকেশন। এগুলো আর ফিরিয়ে আনা যাবে না। Google ১৮০ দিনের মধ্যে তার ব্যাকআপ থেকেও লগ ইনের তথ্য মুছে ফেলে। ফোনের ভিডিও ও এসএমএস ফোনেই থেকে যায়।</p>
+        <h2 lang="en">In the app</h2>
+        <h2 lang="bn">অ্যাপের ভেতরে</h2>
+        <p lang="en">Open Settings › Delete account and data. If you use Nirvoy without an account, this is the only way, because only your phone can reach your data. Do it before you remove the app.</p>
+        <p lang="bn">সেটিংস › অ্যাকাউন্ট ও তথ্য মুছুন খুলুন। অ্যাকাউন্ট ছাড়া নির্ভয় ব্যবহার করলে এটিই একমাত্র উপায়, কারণ শুধু আপনার ফোন আপনার তথ্য খুলতে পারে। অ্যাপটি সরানোর আগে এটি করুন।</p>
+        <h2 lang="en">Here, without the app</h2>
+        <h2 lang="bn">এখানে, অ্যাপ ছাড়া</h2>
+        <div class="card">
+            <form id="login">
+                <label for="email" lang="en">Email</label>
+                <label for="email" lang="bn">ইমেইল</label>
+                <input id="email" type="email" autocomplete="username" required>
+                <label for="password" lang="en">Password</label>
+                <label for="password" lang="bn">পাসওয়ার্ড</label>
+                <input id="password" type="password" autocomplete="current-password" required>
+                <button class="button main" type="submit">
+                    <span lang="en">Log in</span>
+                    <span lang="bn">লগ ইন</span>
+                </button>
+                <button id="forgot" class="link" type="button">
+                    <span lang="en">Forgot your password?</span>
+                    <span lang="bn">পাসওয়ার্ড ভুলে গেছেন?</span>
+                </button>
+                <button id="google" class="button" type="button">
+                    <span lang="en">Continue with Google</span>
+                    <span lang="bn">Google দিয়ে এগিয়ে যান</span>
+                </button>
+            </form>
+            <div id="confirm" hidden>
+                <p lang="en">You are logged in as <b class="who"></b>.</p>
+                <p lang="bn">আপনি <b class="who"></b> দিয়ে লগ ইন করেছেন।</p>
+                <button id="delete" class="button danger" type="button">
+                    <span lang="en">Delete everything</span>
+                    <span lang="bn">সব মুছুন</span>
+                </button>
+                <button id="cancel" class="button" type="button">
+                    <span lang="en">Cancel</span>
+                    <span lang="bn">বাতিল</span>
+                </button>
+            </div>
+            <p id="message" role="status"></p>
+            <noscript>This needs JavaScript. Please switch it on, or use the app. এর জন্য JavaScript দরকার। এটি চালু করুন, অথবা অ্যাপ ব্যবহার করুন।</noscript>
+        </div>
+        <h2 lang="en">No access to your account?</h2>
+        <h2 lang="bn">অ্যাকাউন্টে ঢুকতে পারছেন না?</h2>
+        <p lang="en">Choose “Forgot your password?” above. If that does not help, write to <a href="mailto:shraboni.diit@gmail.com">shraboni.diit@gmail.com</a> from the email address of your account. We then delete it within 30 days.</p>
+        <p lang="bn">ওপরে “পাসওয়ার্ড ভুলে গেছেন?” বেছে নিন। তাতেও কাজ না হলে আপনার অ্যাকাউন্টের ইমেইল থেকে <a href="mailto:shraboni.diit@gmail.com">shraboni.diit@gmail.com</a>-এ লিখুন। আমরা ৩০ দিনের মধ্যে এটি মুছে দেব।</p>
+    </main>
+    <footer>
+        <span lang="en"><a href="/privacy">Privacy policy</a> <a href="/delete-account">Delete account and data</a></span>
+        <span lang="bn"><a href="/privacy">গোপনীয়তা নীতি</a> <a href="/delete-account">অ্যাকাউন্ট ও তথ্য মুছুন</a></span>
+        <p>Nirvoy · Razia Afrin Shraboni · <a href="mailto:shraboni.diit@gmail.com">shraboni.diit@gmail.com</a></p>
+    </footer>
+    <script src="/site.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+    <script src="/delete-account.js"></script>
+</body>
+</html>

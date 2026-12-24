@@ -4,73 +4,110 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="robots" content="noindex">
-    <meta name="referrer" content="no-referrer">
-    <title>নির্ভয়</title>
+    <!-- The map servers want to know which site asks. They get its name, never the ID in the link. -->
+    <meta name="referrer" content="strict-origin">
+    <meta property="og:title" content="Nirvoy live location">
+    <meta property="og:description" content="Shows where someone is right now. The link works for 24 hours.">
+    <meta property="og:image" content="https://nirvoy-app.web.app/icon.png">
+    <title>Nirvoy</title>
+    <link rel="icon" href="/icon.png">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
           integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
     <style>
         :root {
             color-scheme: light dark;
-            --surface: #fdf8ff; --text: #1c1b20; --muted: #48454f; --line: #c9c5d0;
-            --primary: #5245a1; --on-primary: #ffffff;
-            --warn: #ffe7c7; --on-warn: #442b00; --sos: #b71c1c; --on-sos: #ffffff;
+            --surface: #f3f5fc; --card: #ffffff; --text: #171a21; --muted: #454a57; --line: #d2d8e6;
+            --primary: #2355be; --on-primary: #ffffff; --warn: #ffeacc; --on-warn: #452a00;
+            --sos: #c62828; --sos-dark: #8e0e1a; --on-sos: #ffffff; --ok: #1a7031; --on-ok: #ffffff;
         }
         @media (prefers-color-scheme: dark) {
             :root {
-                --surface: #1c1b20; --text: #e5e1e9; --muted: #c9c5d0; --line: #48454f;
-                --primary: #c8bfff; --on-primary: #30285f; --warn: #4a3208; --on-warn: #ffddb0;
+                --surface: #0f1116; --card: #1b1e25; --text: #e3e5ec; --muted: #c2c7d4; --line: #3c414d;
+                --primary: #afc6ff; --on-primary: #0a2e70; --warn: #44300e; --on-warn: #ffdfb5;
             }
+            .leaflet-tile-pane { filter: brightness(.8); }
         }
         * { box-sizing: border-box; margin: 0; }
         html, body { height: 100%; }
         body {
             display: flex; flex-direction: column;
-            font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Bengali", sans-serif;
+            font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Bengali", sans-serif;
             background: var(--surface); color: var(--text);
         }
-        #map { flex: 1; min-height: 0; background: var(--line); z-index: 0; }
+        #map { flex: 1; min-height: 34%; background: var(--line); z-index: 0; }
         #panel {
-            padding: 16px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-            border-top: 1px solid var(--line); overflow-y: auto; max-height: 60%;
+            overflow-y: auto; max-height: 66%;
+            padding: 12px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
         }
         #inner { max-width: 640px; margin: 0 auto; }
+        #logo { display: block; border-radius: 18px; margin: 24px 0 12px; }
+        #map[hidden] ~ #panel { max-height: none; margin: 0 auto; }
+        #map:not([hidden]) ~ #panel #logo { display: none; }
         header { display: flex; align-items: center; gap: 8px; }
-        h1 { flex: 1; min-width: 0; font-size: 20px; line-height: 1.3; overflow-wrap: anywhere; }
-        .sos header { background: var(--sos); color: var(--on-sos); border-radius: 12px; padding: 4px 8px 4px 16px; margin-bottom: 8px; }
-        #updated { font-weight: 600; margin-top: 4px; }
-        #details { color: var(--muted); }
-        #notice:empty { display: none; }
-        #notice { background: var(--warn); color: var(--on-warn); border-radius: 12px; padding: 12px 16px; margin-top: 12px; }
-        #actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-        #actions a {
-            flex: 1 1 140px; min-height: 48px; padding: 8px 16px; border-radius: 24px; text-align: center;
-            display: flex; align-items: center; justify-content: center; text-decoration: none; font-weight: 600;
-            border: 1px solid var(--primary); color: var(--primary);
+        h1 { flex: 1; min-width: 0; font-size: 21px; line-height: 1.3; overflow-wrap: anywhere; }
+        .sos header, .safe header { border-radius: 20px; padding: 10px 8px 10px 18px; }
+        .sos header { background: linear-gradient(#c2202c, var(--sos-dark)); color: var(--on-sos); }
+        .safe header { background: var(--ok); color: var(--on-ok); }
+        #address { font-size: 19px; font-weight: 600; line-height: 1.35; margin-top: 12px; overflow-wrap: anywhere; }
+        #updated { color: var(--muted); margin-top: 2px; }
+        #notice { background: var(--warn); color: var(--on-warn); border-radius: 16px; padding: 12px 16px; margin-top: 12px; }
+        #address:empty, #updated:empty, #notice:empty { display: none; }
+        #actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+        .button {
+            flex: 1 1 145px; min-height: 52px; padding: 8px 16px; border-radius: 26px; text-align: center;
+            display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; font-weight: 600;
+            border: 1px solid var(--primary); color: var(--primary); overflow-wrap: anywhere;
         }
-        #actions a.main { background: var(--primary); color: var(--on-primary); }
-        #actions a.emergency { background: var(--sos); border-color: var(--sos); color: var(--on-sos); }
+        .button svg { width: 20px; height: 20px; flex: none; fill: currentColor; }
+        .button.main { background: var(--primary); color: var(--on-primary); }
+        .sos .button.urgent { background: var(--sos); border-color: var(--sos); color: var(--on-sos); }
+        #todo { background: var(--card); border-radius: 20px; padding: 16px 18px; margin-top: 14px; }
+        h2 { font-size: 17px; }
+        ol { padding-left: 22px; }
+        li { margin-top: 8px; padding-left: 4px; }
+        footer { color: var(--muted); font-size: 14px; margin-top: 16px; }
+        footer a { color: inherit; }
         a:focus-visible, button:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
-        #language { background: none; border: 0; color: var(--primary); font: inherit; font-weight: 600; min-height: 48px; min-width: 48px; padding: 0 8px; cursor: pointer; }
-        .sos #language { color: var(--on-sos); }
+        #language { background: none; border: 0; color: var(--primary); font: inherit; font-weight: 600; min-height: 48px; min-width: 48px; padding: 0 10px; cursor: pointer; }
+        .sos #language, .safe #language { color: inherit; }
         [hidden] { display: none !important; }
+        /* On its side or on a computer, the map goes next to the texts. */
+        @media (min-width: 720px) {
+            body { flex-direction: row-reverse; }
+            #panel { width: 400px; max-height: none; padding-top: 16px; }
+        }
     </style>
 </head>
 <body>
-    <div id="map" role="region" aria-label="Map"></div>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+        <symbol id="phone" viewBox="0 0 24 24"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></symbol>
+        <symbol id="pin" viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5z"/></symbol>
+    </svg>
+    <div id="map" role="region" aria-label="Map" hidden></div>
     <main id="panel">
         <div id="inner">
+            <img id="logo" src="/icon.png" width="72" height="72" alt="Nirvoy">
             <header>
                 <h1 id="title" aria-live="polite"></h1>
                 <button id="language" type="button"></button>
             </header>
+            <p id="address"></p>
             <p id="updated"></p>
-            <p id="details"></p>
             <p id="notice" role="status"></p>
             <div id="actions">
-                <a id="call999" class="emergency" href="tel:999" hidden></a>
-                <a id="maps" class="main" target="_blank" rel="noopener" hidden></a>
-                <a id="call" hidden></a>
+                <a id="call" class="button urgent" hidden><svg aria-hidden="true"><use href="#phone"/></svg><span id="call-text"></span></a>
+                <a id="emergency" class="button" hidden><svg aria-hidden="true"><use href="#phone"/></svg><span id="emergency-text"></span></a>
+                <a id="maps" class="button" target="_blank" rel="noopener" hidden><svg aria-hidden="true"><use href="#pin"/></svg><span id="maps-text"></span></a>
             </div>
+            <section id="todo" hidden>
+                <h2 id="todo-title"></h2>
+                <ol>
+                    <li id="todo-call"></li>
+                    <li id="todo-emergency"></li>
+                    <li id="todo-go"></li>
+                </ol>
+            </section>
+            <footer><span id="about"></span> <a id="privacy" href="/privacy"></a></footer>
         </div>
     </main>
 
@@ -82,35 +119,53 @@
         const TEXTS = {
             en: {
                 other: 'বাংলা', someone: 'Someone',
-                sos: n => n + ' sent an SOS', shares: n => n + ' is sharing their location', ended: n => n + ' has stopped sharing',
+                sos: n => n + ' sent an SOS', shares: n => n + ' is sharing their location',
+                safe: n => n + ' is safe now', over: n => 'The SOS from ' + n + ' has ended', ended: n => n + ' has stopped sharing',
                 connecting: 'Connecting…', waiting: 'Waiting for the first position…',
                 updated: a => 'Updated ' + a + ' ago', now: 'Updated just now',
                 seconds: n => n + ' seconds', minutes: n => n + ' min', hours: n => n + ' h',
-                within: d => 'Within ' + d, meters: n => n + ' m', kilometers: n => n + ' km', battery: n => 'battery ' + n + '%',
+                within: d => 'within ' + d, meters: n => n + ' m', kilometers: n => n + ' km', battery: n => 'battery ' + n + '%',
                 stale: 'No news for a while. The phone may be off or without internet. This is the last known position.',
+                safeNotice: 'They said so themselves. The map shows the last position.',
+                overNotice: 'They did not say that they are safe. Call them to be sure. The map shows the last position.',
                 endedNotice: 'The map shows the last position that was shared.',
                 unavailable: 'This link does not work right now',
                 unavailableNotice: 'Either it has expired, because links stop working after 24 hours, or the phone has not been online yet. This page keeps trying.',
                 incomplete: 'This link is not complete', incompleteNotice: 'Copy the whole link from the message and open it again.',
                 offline: 'You are offline. The position may be out of date.',
-                broken: 'The page could not load completely. Check your internet connection and reload it.',
-                maps: 'Open in Google Maps', call: n => 'Call ' + n, call999: 'Call 999 (Bangladesh)'
+                broken: 'The page did not load completely', brokenNotice: 'Check your internet connection and reload it.',
+                maps: 'Open in Google Maps', call: n => 'Call ' + n, callNumber: n => 'Call ' + n,
+                todo: 'What you can do now',
+                todoCall: n => 'Call ' + n + ' now.', todoCallUnknown: n => 'Call ' + n + ' now, at the number that the SMS came from.',
+                todoEmergency: (n, c) => 'No answer, or in danger? Call ' + n + ' and read out the address above.'
+                    + ' This number only works in the same country' + (c ? ' (' + c + ').' : '.'),
+                todoGo: 'Go there only if it is safe for you, and not alone.',
+                about: 'This page belongs to Nirvoy, an app for personal safety. It updates by itself.', privacy: 'Privacy'
             },
             bn: {
                 other: 'English', someone: 'কেউ একজন',
-                sos: n => n + ' SOS পাঠিয়েছেন', shares: n => n + ' লোকেশন শেয়ার করছেন', ended: n => n + ' শেয়ার করা বন্ধ করেছেন',
+                sos: n => n + ' SOS পাঠিয়েছেন', shares: n => n + ' লোকেশন শেয়ার করছেন',
+                safe: n => n + ' এখন নিরাপদ', over: n => n + '-এর SOS শেষ হয়েছে', ended: n => n + ' শেয়ার করা বন্ধ করেছেন',
                 connecting: 'সংযোগ হচ্ছে…', waiting: 'প্রথম লোকেশনের অপেক্ষায়…',
                 updated: a => a + ' আগে হালনাগাদ', now: 'এইমাত্র হালনাগাদ',
                 seconds: n => n + ' সেকেন্ড', minutes: n => n + ' মিনিট', hours: n => n + ' ঘণ্টা',
                 within: d => d + '-এর মধ্যে', meters: n => n + ' মিটার', kilometers: n => n + ' কিমি', battery: n => 'ব্যাটারি ' + n + '%',
                 stale: 'কিছুক্ষণ ধরে নতুন তথ্য নেই। ফোনটি বন্ধ বা ইন্টারনেট ছাড়া থাকতে পারে। এটি শেষ জানা অবস্থান।',
+                safeNotice: 'তিনি নিজেই এটি জানিয়েছেন। ম্যাপে শেষ অবস্থান দেখা যাচ্ছে।',
+                overNotice: 'তিনি নিরাপদ আছেন বলে জানাননি। নিশ্চিত হতে তাঁকে কল করুন। ম্যাপে শেষ অবস্থান দেখা যাচ্ছে।',
                 endedNotice: 'ম্যাপে শেষ শেয়ার করা অবস্থান দেখা যাচ্ছে।',
                 unavailable: 'লিংকটি এখন কাজ করছে না',
                 unavailableNotice: 'হয় এর মেয়াদ শেষ, কারণ ২৪ ঘণ্টা পর লিংক আর কাজ করে না, নয়তো ফোনটি এখনো ইন্টারনেটে যুক্ত হয়নি। এই পেজ চেষ্টা চালিয়ে যাচ্ছে।',
                 incomplete: 'লিংকটি সম্পূর্ণ নয়', incompleteNotice: 'বার্তা থেকে পুরো লিংকটি কপি করে আবার খুলুন।',
                 offline: 'আপনি অফলাইনে আছেন। অবস্থানটি পুরোনো হতে পারে।',
-                broken: 'পেজটি পুরোপুরি লোড হয়নি। ইন্টারনেট সংযোগ দেখে আবার লোড করুন।',
-                maps: 'Google Maps-এ খুলুন', call: n => n + '-কে কল করুন', call999: '৯৯৯-এ কল করুন'
+                broken: 'পেজটি পুরোপুরি লোড হয়নি', brokenNotice: 'ইন্টারনেট সংযোগ দেখে আবার লোড করুন।',
+                maps: 'Google Maps-এ খুলুন', call: n => n + '-কে কল করুন', callNumber: n => n + '-এ কল করুন',
+                todo: 'এখন আপনি যা করতে পারেন',
+                todoCall: n => 'এখনই ' + n + '-কে কল করুন।', todoCallUnknown: n => 'যে নম্বর থেকে এসএমএস এসেছে, সেই নম্বরে এখনই ' + n + '-কে কল করুন।',
+                todoEmergency: (n, c) => 'ধরছেন না, বা বিপদে আছেন? ' + n + '-এ কল করে ওপরের ঠিকানাটি পড়ে শোনান।'
+                    + ' এই নম্বর শুধু ওই দেশের' + (c ? ' (' + c + ')' : '') + ' ভেতরে কাজ করে।',
+                todoGo: 'নিজের জন্য নিরাপদ হলে তবেই সেখানে যান, একা যাবেন না।',
+                about: 'এই পেজটি নির্ভয় অ্যাপের, যা ব্যক্তিগত নিরাপত্তার জন্য। এটি নিজে থেকে হালনাগাদ হয়।', privacy: 'গোপনীয়তা'
             }
         };
         const STALE_MS = 2 * 60 * 1000;
@@ -118,8 +173,8 @@
         const $ = id => document.getElementById(id);
 
         let language = (navigator.language || '').startsWith('bn') ? 'bn' : 'en';
-        let session = null;      // name, phone, isSos, isActive
-        let position = null;     // latitude, longitude, accuracy, battery, publishedAt
+        let session = null;      // name, phone, isSos, isActive, isSafe, country, emergencyNumber
+        let position = null;     // latitude, longitude, accuracy, address, battery, publishedAt
         let unavailable = false; // Expired, or nothing there yet
         let incomplete = false;  // The address has no usable ID
         let broken = false;      // The database script did not load
@@ -136,61 +191,94 @@
             return seconds < 5400 ? t.minutes(number(Math.round(seconds / 60))) : t.hours(number(Math.round(seconds / 3600)));
         }
 
+        /** The emergency number where the person is. Version 2 of the app was only for Bangladesh and sends none. */
+        function emergency() {
+            const known = /^[0-9]{2,6}$/.test(session.emergencyNumber);
+            const code = known ? session.country : 'BD';
+            let country = '';
+            try {
+                if (/^[A-Z]{2}$/.test(code)) country = new Intl.DisplayNames([language], { type: 'region' }).of(code);
+            } catch (e) { /* An old browser. The text then does without the name. */ }
+            return { number: known ? session.emergencyNumber : '999', country };
+        }
+
         /** Only touches the page when something changed, or screen readers repeat it every time. */
         function setText(id, text) {
             if ($(id).textContent !== text) $(id).textContent = text;
         }
 
-        function link(id, text, href) {
+        function button(id, text, href, isMain) {
             $(id).hidden = !text;
-            if (text) setText(id, text);
-            if (href) $(id).href = href;
+            if (!text) return;
+            setText(id + '-text', text);
+            $(id).href = href;
+            $(id).classList.toggle('main', isMain);
         }
 
         /** Draws the whole panel from the variables above. Names are only ever set as plain text. */
         function show() {
             const t = TEXTS[language];
             const name = session && session.name ? String(session.name) : t.someone;
-            const ended = !!session && session.isActive === false;
-            const isSos = !!session && session.isSos === true && !ended && !unavailable;
+            const usable = !!session && !unavailable;
+            const ended = usable && session.isActive === false;
+            const wasSos = usable && session.isSos === true;
+            const isSos = wasSos && !ended, isSafe = wasSos && ended && session.isSafe === true;
             const old = position ? Date.now() + clockOffset - (position.publishedAt || position.timestamp) : 0;
             document.documentElement.lang = language;
             setText('language', t.other);
             $('language').lang = language === 'en' ? 'bn' : 'en';
-            $('inner').className = isSos ? 'sos' : '';
-            setText('title', incomplete ? t.incomplete : unavailable ? t.unavailable : !session ? t.connecting
-                : ended ? t.ended(name) : isSos ? t.sos(name) : t.shares(name));
+            $('inner').className = isSos ? 'sos' : isSafe ? 'safe' : '';
+            setText('title', broken ? t.broken : incomplete ? t.incomplete : unavailable ? t.unavailable : !session ? t.connecting
+                : isSafe ? t.safe(name) : wasSos && ended ? t.over(name) : ended ? t.ended(name)
+                : isSos ? t.sos(name) : t.shares(name));
             document.title = $('title').textContent;
 
+            const here = position && position.latitude.toFixed(5) + ', ' + position.longitude.toFixed(5);
+            setText('address', position ? String(position.address || here) : '');
             const since = position && age(old);
-            setText('updated', position ? (since ? t.updated(since) : t.now) : session && !ended && !unavailable ? t.waiting : '');
             const facts = [];
+            if (position) facts.push(since ? t.updated(since) : t.now);
+            else if (usable && !ended) facts.push(t.waiting);
             if (position && position.accuracy) facts.push(t.within(position.accuracy >= 1000
                 ? t.kilometers(number(position.accuracy / 1000, 1)) : t.meters(number(Math.max(5, Math.round(position.accuracy))))));
             if (position && position.battery !== undefined) facts.push(t.battery(number(position.battery)));
-            setText('details', facts.join(', '));
+            setText('updated', facts.join(' · '));
 
-            setText('notice', broken ? t.broken : incomplete ? t.incompleteNotice : unavailable ? t.unavailableNotice
-                : ended && position ? t.endedNotice
-                : !navigator.onLine ? t.offline : !ended && position && old > STALE_MS ? t.stale : '');
+            setText('notice', broken ? t.brokenNotice : incomplete ? t.incompleteNotice : unavailable ? t.unavailableNotice
+                : isSafe ? t.safeNotice : wasSos && ended ? t.overNotice : ended ? (position ? t.endedNotice : '')
+                : !navigator.onLine ? t.offline : position && old > STALE_MS ? t.stale : '');
 
-            link('call999', isSos && t.call999);
-            link('maps', position && t.maps, position && 'https://www.google.com/maps/search/?api=1&query='
-                + encodeURIComponent(position.latitude + ',' + position.longitude));
-            const phone = session && String(session.phone || '').replace(/[^+0-9]/g, '');
-            link('call', phone && !unavailable && t.call(name), phone && 'tel:' + phone);
+            const phone = usable ? String(session.phone || '').replace(/[^+0-9]/g, '') : '';
+            const help = isSos ? emergency() : null;
+            button('call', phone && t.call(name), 'tel:' + phone, wasSos);
+            button('emergency', help && t.callNumber(help.number), help && 'tel:' + help.number, false);
+            button('maps', position && t.maps, position && 'https://www.google.com/maps/search/?api=1&query='
+                + encodeURIComponent(position.latitude + ',' + position.longitude), !wasSos);
+
+            $('todo').hidden = !isSos;
+            if (isSos) {
+                setText('todo-title', t.todo);
+                setText('todo-call', phone ? t.todoCall(name) : t.todoCallUnknown(name));
+                setText('todo-emergency', t.todoEmergency(help.number, help.country));
+                setText('todo-go', t.todoGo);
+            }
+            setText('about', t.about);
+            setText('privacy', t.privacy);
+            if (marker) marker.setStyle({ fillColor: isSos ? '#c62828' : isSafe ? '#1a7031' : '#2355be' });
         }
 
         function showOnMap() {
             const here = [position.latitude, position.longitude];
             if (!map) {
+                $('map').hidden = false;
                 map = L.map('map').setView(here, 16);
                 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
                     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', maxZoom: 19
                 }).addTo(map);
-                circle = L.circle(here, { radius: 0, color: '#5245a1', weight: 1, fillOpacity: 0.15 }).addTo(map);
-                path = L.polyline([], { color: '#5245a1', weight: 4, opacity: 0.7 }).addTo(map);
-                marker = L.circleMarker(here, { radius: 9, color: '#ffffff', weight: 3, fillColor: '#c62828', fillOpacity: 1 }).addTo(map);
+                circle = L.circle(here, { radius: 0, color: '#2355be', weight: 1, fillOpacity: 0.12 }).addTo(map);
+                path = L.polyline([], { color: '#2355be', weight: 4, opacity: 0.7 }).addTo(map);
+                marker = L.circleMarker(here, { radius: 10, color: '#ffffff', weight: 3, fillColor: '#2355be', fillOpacity: 1 }).addTo(map);
+                new ResizeObserver(() => map.invalidateSize()).observe($('map')); // The texts below change its height.
             }
             marker.setLatLng(here);
             circle.setLatLng(here).setRadius(position.accuracy || 0);
