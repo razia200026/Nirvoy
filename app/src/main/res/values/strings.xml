@@ -118,6 +118,14 @@
     <string name="voice_experimental">Voice trigger (experimental)</string>
     <string name="voice_warning">This is an experiment. It can miss a real call for help, and normal talk can set it off. It uses your phone\'s speech recognition, which may send audio to its provider.\n\nRely on the SOS button, shaking or the power button instead.</string>
     <string name="voice_enable">Turn on</string>
+    <string name="voice_listening">Listening</string>
+    <string name="voice_restarting">One moment…</string>
+    <string name="voice_off">Off. You can turn it on in Settings.</string>
+    <string name="voice_no_microphone">The microphone is not allowed</string>
+    <string name="voice_not_available">This phone has no speech recognition</string>
+    <string name="voice_how">Say one of these loudly and clearly. The SOS countdown then starts.</string>
+    <string name="language_english">English</string>
+    <string name="language_bangla">বাংলা</string>
     <string name="voice_paused_title">Voice trigger is paused</string>
     <string name="voice_paused_text">Your phone restarted. Open the app to turn it back on.</string>
 

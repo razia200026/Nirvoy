@@ -69,8 +69,19 @@ public class EmergencyPhraseDetector {
         "আমি হারিয়ে যেতে চাই", "কেউ শুনবে না আমাকে"
     };
 
-    // Combined emergency keywords array for backward compatibility
     private static final String[] EMERGENCY_KEYWORDS = combineAllKeywords();
+
+    /** The phrases in one of the two languages, for showing on screen. */
+    public static String phrases(boolean bangla) {
+        StringBuilder list = new StringBuilder();
+        for (String phrase : EMERGENCY_KEYWORDS) {
+            boolean isBangla = Character.UnicodeBlock.of(phrase.charAt(0)) == Character.UnicodeBlock.BENGALI;
+            if (isBangla != bangla) continue;
+            if (list.length() > 0) list.append(" • ");
+            list.append(phrase);
+        }
+        return list.toString();
+    }
 
     public interface PhraseDetectionListener {
         void onEmergencyPhraseDetected(String phrase, float confidence);

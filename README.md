@@ -82,9 +82,8 @@ Nirvoy addresses these challenges through:
 - **Customizable press count** (2 to 5, or off)
 
 #### 🎤 AI Voice Detection (experimental, off by default)
-- **TensorFlow Lite ML models** for scream/distress detection
+- **Listens for phrases** in English and Bangla, using the phone's speech recognition
 - **Emergency keyword recognition** ("help", "emergency", etc.)
-- **Voice Activity Detection (VAD)** to reduce false positives
 - **Continuous audio monitoring**
 
 ### 2. Location Services
@@ -138,7 +137,6 @@ Nirvoy addresses these challenges through:
 - 🏥 **ICE (In Case of Emergency)** information display
 - ⏲️ **Countdown Timer** (5, 10 or 30 seconds) for false alarm cancellation
 - 🔧 **Configurable Settings** for all detection methods
-- 🎯 **Personalized Voice Training** for improved accuracy
 
 ---
 
@@ -169,11 +167,6 @@ implementation("com.google.android.gms:play-services-location:21.3.0")  // GPS T
 implementation("com.google.android.gms:play-services-auth:21.3.0")      // Google Sign-In
 ```
 
-### **Machine Learning**
-```kotlin
-implementation("org.tensorflow:tensorflow-lite:2.14.0")    // TensorFlow Lite Runtime
-```
-
 ### **Camera & Media**
 ```kotlin
 // CameraX - Modern Camera API
@@ -197,10 +190,6 @@ implementation("com.vanniktech:android-image-cropper:4.5.0")      // Image Cropp
 implementation("androidx.lifecycle:lifecycle-service:2.6.2")      // Lifecycle Service
 implementation("com.google.guava:guava:31.1-android")            // Guava (CameraX dependency)
 ```
-
-### **Machine Learning Models**
-- **yamnet.tflite** - Google's audio event classifier (521 classes)
-- **scream_classifier.tflite** - Custom distress voice detector
 
 ---
 
@@ -295,38 +284,12 @@ SosService.trigger(context, SosTrigger.SHAKE); // or BUTTON, POWER_BUTTON, VOICE
 
 ---
 
-### 4. AI Voice Detection
+### 4. Voice (experimental)
 
-**Location:** `VoiceDetectionService.java`, `helper/EmergencyPhraseDetector.java`
+**Location:** `VoiceDetectionService.java` in the background, `AIVoiceActivity.java` while its screen is open
 
-**ML Pipeline:**
-```
-Audio Input (16kHz, 16-bit PCM)
-         ↓
-Voice Activity Detection (VAD)
-         ↓
-Feature Extraction (MFCC - 40 coefficients)
-         ↓
-TensorFlow Lite Model Inference
-         ↓
-Scream Classifier (yamnet.tflite)
-         ↓
-Confidence Score > Threshold (0.5)
-         ↓
-Emergency Keyword Detection
-         ↓
-Trigger Emergency
-```
-
-**Supported Keywords:**
-- "help", "emergency", "911", "police"
-- Custom user-defined phrases
-
-**Configuration:**
-- **Confidence Threshold:** 0.5 (50%)
-- **RMS Volume:** >0.05 minimum, >0.10 high intensity
-- **Cooldown Period:** 30 seconds
-- **Service Type:** FOREGROUND_SERVICE_MICROPHONE
+It listens for sound, then uses the phone's speech recognition to look for a phrase such as "help" or
+"বাঁচাও". It is off by default: it can miss a real call for help, and normal talk can set it off.
 
 ---
 
@@ -433,7 +396,6 @@ Safety-App/
 │   │   │   │   │   ├── InCaseEmergencyActivity.java # Emergency phone numbers
 │   │   │   │   │   ├── SettingsActivity.java        # App settings
 │   │   │   │   │   ├── SetupActivity.java           # Permission checklist
-│   │   │   │   │   ├── VoiceEnrollmentActivity.java # Voice training
 │   │   │   │   │   └── ResetPasswordActivity.java   # Password recovery
 │   │   │   │   │
 │   │   │   │   ├── 📁 sos/                          # Everything an SOS needs
@@ -448,11 +410,8 @@ Safety-App/
 │   │   │   │   ├── 📁 helper/
 │   │   │   │   │   ├── EmergencyMessageHelper.java  # SMS/WhatsApp sender
 │   │   │   │   │   ├── PhoneNumbers.java            # Checks and completes phone numbers
-│   │   │   │   │   ├── PersonalizedVoiceHelper.java # Voice embeddings
 │   │   │   │   │   ├── EmergencyPhraseDetector.java # Keyword detection
 │   │   │   │   │   ├── EmergencyIntentClassifier.java # Intent classification
-│   │   │   │   │   ├── AmbientDistressDetector.java # Environmental sounds
-│   │   │   │   │   ├── VocalStressDetector.java     # Voice stress analysis
 │   │   │   │   │   ├── EmergencyTypeDetector.java   # Emergency categorization
 │   │   │   │   │   └── BackgroundKeywordDetector.java # Background keywords
 │   │   │   │   │
@@ -481,10 +440,6 @@ Safety-App/
 │   │   │   │   ├── values/          # Strings, colors, styles
 │   │   │   │   ├── anim/            # Animations
 │   │   │   │   └── xml/             # Preferences, file paths
-│   │   │   │
-│   │   │   ├── 📁 assets/
-│   │   │   │   ├── yamnet.tflite             # Google audio classifier
-│   │   │   │   └── scream_classifier.tflite  # Scream detector model
 │   │   │   │
 │   │   │   └── AndroidManifest.xml  # App configuration
 │   │   │
@@ -730,7 +685,6 @@ services (911, 112, etc.) when in immediate danger.
 ## 🙏 Acknowledgments
 
 - **Google Firebase** - Backend infrastructure
-- **TensorFlow** - ML framework
 - **Material Design** - UI components
 - **Open-source community** - Libraries and tools
 
@@ -740,8 +694,7 @@ services (911, 112, etc.) when in immediate danger.
 
 1. Android Developers - Foreground Services
 2. Firebase Documentation - Realtime Database
-3. TensorFlow Lite - Mobile ML
-4. Google Play Services - Location API
+3. Google Play Services - Location API
 
 ---
 

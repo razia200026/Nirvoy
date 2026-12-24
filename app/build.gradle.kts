@@ -80,9 +80,6 @@ dependencies {
     implementation ("com.google.android.gms:play-services-location:21.3.0")
     implementation ("com.google.android.gms:play-services-auth:21.3.0")
 
-    // TensorFlow Lite (standard version only - removes ~400MB!)
-    implementation ("org.tensorflow:tensorflow-lite:2.14.0")
-
     // Image Cropper
     implementation ("com.vanniktech:android-image-cropper:4.5.0")
 

@@ -126,7 +126,6 @@
         <activity
             android:name=".SettingsActivity"
             android:theme="@style/Theme.MaterialComponents.DayNight.NoActionBar" />
-        <activity android:name=".VoiceEnrollmentActivity" />
         <activity
             android:name=".SetupActivity"
             android:parentActivityName=".MainActivity" />
