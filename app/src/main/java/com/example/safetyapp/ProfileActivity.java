@@ -1,12 +1,11 @@
 package com.example.safetyapp;
 
-import android.app.Activity;
-import android.content.Intent;
+import android.Manifest;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Bundle;
-import android.text.TextUtils;
 import android.util.Base64;
 import android.view.View;
 import android.widget.EditText;
@@ -17,17 +16,17 @@ import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
-import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 
-import com.bumptech.glide.Glide;
 import com.canhub.cropper.CropImageContract;
 import com.canhub.cropper.CropImageContractOptions;
 import com.canhub.cropper.CropImageOptions;
 import com.canhub.cropper.CropImageView;
+import com.example.safetyapp.helper.PhoneNumbers;
+import com.example.safetyapp.sos.SosStore;
 import com.google.android.material.button.MaterialButton;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
-import com.google.firebase.auth.UserProfileChangeRequest;
 import com.google.firebase.database.*;
 
 import java.io.ByteArrayOutputStream;
@@ -38,7 +37,7 @@ public class ProfileActivity extends BaseActivity {
 
     private TextView usernameTextView, emailTextView;
     private TextView textName, textMobile, textEmail, textAddress;
-    private EditText editName, editMobile, editEmail, editAddress;
+    private EditText editName, editMobile, editAddress;
     private MaterialButton editProfileButton;
     private ProgressBar progressBar;
     private ImageView profileImageView, coverPhotoView;
@@ -49,6 +48,13 @@ public class ProfileActivity extends BaseActivity {
     private boolean isEditing = false;
     private boolean isSelectingCoverPhoto = false;
     private ActivityResultLauncher<CropImageContractOptions> cropImageLauncher;
+    /** The cropper offers the camera, but crashes if it is not allowed. Then only offer the gallery. */
+    private final ActivityResultLauncher<String> cameraPermission = registerForActivityResult(
+            new ActivityResultContracts.RequestPermission(), this::openPhotoPicker);
+
+    private String name = "";
+    private String mobile = "";
+    private String address = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -65,7 +71,6 @@ public class ProfileActivity extends BaseActivity {
 
         editName = findViewById(R.id.edit_name);
         editMobile = findViewById(R.id.edit_mobile);
-        editEmail = findViewById(R.id.edit_email);
         editAddress = findViewById(R.id.edit_address);
 
         editProfileButton = findViewById(R.id.btn_edit_profile);
@@ -107,10 +112,12 @@ public class ProfileActivity extends BaseActivity {
         );
 
         // Set click listeners for profile and cover photo
-        profileImageView.setOnClickListener(v -> openProfilePicturePicker());
-        btnEditProfilePic.setOnClickListener(v -> openProfilePicturePicker());
-        btnEditCover.setOnClickListener(v -> openCoverPhotoPicker());
+        profileImageView.setOnClickListener(v -> changePhoto(false));
+        btnEditProfilePic.setOnClickListener(v -> changePhoto(false));
+        btnEditCover.setOnClickListener(v -> changePhoto(true));
 
+        // Not before the details are here: saving empty fields would erase them.
+        editProfileButton.setEnabled(false);
         loadProfile();
 
         editProfileButton.setOnClickListener(v -> {
@@ -129,21 +136,16 @@ public class ProfileActivity extends BaseActivity {
             @Override
             public void onDataChange(DataSnapshot snapshot) {
                 progressBar.setVisibility(View.GONE);
+                name = UserProfile.valueOf(snapshot, "name");
+                mobile = UserProfile.valueOf(snapshot, "mobile");
+                address = UserProfile.valueOf(snapshot, "address");
+                if (name.isEmpty()) name = UserProfile.real(currentUser.getDisplayName());
+                showDetails();
+                editProfileButton.setEnabled(true);
+
                 if (snapshot.exists()) {
-                    String name = snapshot.child("name").getValue(String.class);
-                    String mobile = snapshot.child("mobile").getValue(String.class);
-                    String email = snapshot.child("email").getValue(String.class);
-                    String address = snapshot.child("address").getValue(String.class);
                     String photoBase64 = snapshot.child("photoBase64").getValue(String.class);
                     String coverPhotoBase64 = snapshot.child("coverPhotoBase64").getValue(String.class);
-
-                    textName.setText("Name: " + (name != null ? name : ""));
-                    textMobile.setText("Mobile: " + (mobile != null ? mobile : ""));
-                    textEmail.setText("Email: " + (email != null ? email : ""));
-                    textAddress.setText("Address: " + (address != null ? address : ""));
-
-                    usernameTextView.setText(name != null ? name : "Username");
-                    emailTextView.setText(email != null ? email : "Email");
 
                     // Load profile image if available
                     if (photoBase64 != null && !photoBase64.isEmpty()) {
@@ -179,116 +181,92 @@ public class ProfileActivity extends BaseActivity {
         });
     }
 
-    private void enableEditing() {
-        isEditing = true;
-        editProfileButton.setText("Save");
-        editProfileButton.setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_save, 0, 0, 0);
+    private void showDetails() {
+        usernameTextView.setText(name.isEmpty() ? getString(R.string.profile_add_name) : name);
+        emailTextView.setText(currentUser.getEmail());
+        showDetail(textName, name);
+        showDetail(textMobile, mobile);
+        showDetail(textEmail, currentUser.getEmail()); // The one used to log in, so not editable here.
+        showDetail(textAddress, address);
+    }
+
+    private void showDetail(TextView view, String value) {
+        view.setText(value == null || value.isEmpty() ? getString(R.string.profile_not_set) : value);
+    }
+
+    private void setEditing(boolean editing) {
+        isEditing = editing;
+        editProfileButton.setText(editing ? "Save" : "Edit Profile");
+        editProfileButton.setCompoundDrawablesWithIntrinsicBounds(editing ? R.drawable.ic_save : R.drawable.edit_24, 0, 0, 0);
         editProfileButton.setCompoundDrawablePadding(16);
+        int visibility = editing ? View.VISIBLE : View.GONE;
+        editName.setVisibility(visibility);
+        editMobile.setVisibility(visibility);
+        editAddress.setVisibility(visibility);
+    }
 
-        editName.setVisibility(View.VISIBLE);
-        editMobile.setVisibility(View.VISIBLE);
-        editEmail.setVisibility(View.VISIBLE);
-        editAddress.setVisibility(View.VISIBLE);
-
-        editName.setText(textName.getText().toString().replace("Name: ", ""));
-        editMobile.setText(textMobile.getText().toString().replace("Mobile: ", ""));
-        editEmail.setText(textEmail.getText().toString().replace("Email: ", ""));
-        editAddress.setText(textAddress.getText().toString().replace("Address: ", ""));
+    private void enableEditing() {
+        setEditing(true);
+        editName.setText(name);
+        editMobile.setText(mobile);
+        editAddress.setText(address);
     }
 
     private void saveProfile() {
-        String name = editName.getText().toString().trim();
-        String mobile = editMobile.getText().toString().trim();
-        String email = editEmail.getText().toString().trim();
-        String address = editAddress.getText().toString().trim();
-
-        progressBar.setVisibility(View.VISIBLE);
-
-        HashMap<String, Object> profileMap = new HashMap<>();
-
-        // Only add fields that have values (making all fields optional)
-        if (!TextUtils.isEmpty(name)) {
-            profileMap.put("name", name);
+        String typedMobile = editMobile.getText().toString().trim();
+        String newMobile = typedMobile.isEmpty() ? "" : PhoneNumbers.normalize(this, typedMobile);
+        if (newMobile == null) {
+            editMobile.setError(getString(R.string.contact_bad_number));
+            editMobile.requestFocus();
+            return;
         }
-        if (!TextUtils.isEmpty(mobile)) {
-            profileMap.put("mobile", mobile);
-        }
-        if (!TextUtils.isEmpty(email)) {
-            profileMap.put("email", email);
-        }
-        if (!TextUtils.isEmpty(address)) {
-            profileMap.put("address", address);
-        }
+        name = editName.getText().toString().trim();
+        mobile = newMobile;
+        address = editAddress.getText().toString().trim();
 
-        // Use updateChildren instead of setValue to only update provided fields
-        userRef.updateChildren(profileMap).addOnCompleteListener(task -> {
-            progressBar.setVisibility(View.GONE);
-            if (task.isSuccessful()) {
-                Toast.makeText(ProfileActivity.this, "Profile updated", Toast.LENGTH_SHORT).show();
-                isEditing = false;
-
-                editProfileButton.setText("Edit Profile");
-                editProfileButton.setCompoundDrawablesWithIntrinsicBounds(R.drawable.edit_24, 0, 0, 0);
-                editProfileButton.setCompoundDrawablePadding(16);
-
-                editName.setVisibility(View.GONE);
-                editMobile.setVisibility(View.GONE);
-                editEmail.setVisibility(View.GONE);
-                editAddress.setVisibility(View.GONE);
-
-                loadProfile();
-            } else {
-                Toast.makeText(ProfileActivity.this, "Failed to update profile", Toast.LENGTH_SHORT).show();
-            }
+        // An empty value removes the entry, so details can also be cleared.
+        HashMap<String, Object> changes = new HashMap<>();
+        changes.put("name", name.isEmpty() ? null : name);
+        changes.put("mobile", mobile.isEmpty() ? null : mobile);
+        changes.put("address", address.isEmpty() ? null : address);
+        // Without internet the changes are kept, and sent later. So only a refusal is worth a message.
+        userRef.updateChildren(changes).addOnFailureListener(e -> {
+            Toast.makeText(this, R.string.profile_not_saved, Toast.LENGTH_LONG).show();
+            loadProfile();
         });
+        SosStore.get(this).setUserName(name); // An SOS says who needs help.
+        Toast.makeText(this, R.string.profile_updated, Toast.LENGTH_SHORT).show();
+        setEditing(false);
+        showDetails();
     }
 
-    private void openProfilePicturePicker() {
-        isSelectingCoverPhoto = false;
-
-        CropImageOptions cropImageOptions = new CropImageOptions();
-        cropImageOptions.imageSourceIncludeGallery = true;
-        cropImageOptions.imageSourceIncludeCamera = true;
-        cropImageOptions.aspectRatioX = 1;
-        cropImageOptions.aspectRatioY = 1;
-        cropImageOptions.cropShape = CropImageView.CropShape.OVAL;
-        cropImageOptions.guidelines = CropImageView.Guidelines.ON;
-        cropImageOptions.fixAspectRatio = true;
-        cropImageOptions.outputCompressQuality = 80;
-        cropImageOptions.activityTitle = "Crop Profile Picture";
-        cropImageOptions.activityMenuIconColor = 0xFFFFFFFF;
-        cropImageOptions.allowRotation = true;
-        cropImageOptions.allowFlipping = true;
-        cropImageOptions.showCropOverlay = true;
-        cropImageOptions.showProgressBar = true;
-        cropImageOptions.autoZoomEnabled = true;
-
-        CropImageContractOptions cropImageContractOptions = new CropImageContractOptions(null, cropImageOptions);
-        cropImageLauncher.launch(cropImageContractOptions);
+    private void changePhoto(boolean cover) {
+        isSelectingCoverPhoto = cover;
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            openPhotoPicker(true);
+        } else {
+            cameraPermission.launch(Manifest.permission.CAMERA);
+        }
     }
 
-    private void openCoverPhotoPicker() {
-        isSelectingCoverPhoto = true;
-
-        CropImageOptions cropImageOptions = new CropImageOptions();
-        cropImageOptions.imageSourceIncludeGallery = true;
-        cropImageOptions.imageSourceIncludeCamera = true;
-        cropImageOptions.aspectRatioX = 16;
-        cropImageOptions.aspectRatioY = 9;
-        cropImageOptions.cropShape = CropImageView.CropShape.RECTANGLE;
-        cropImageOptions.guidelines = CropImageView.Guidelines.ON;
-        cropImageOptions.fixAspectRatio = true;
-        cropImageOptions.outputCompressQuality = 80;
-        cropImageOptions.activityTitle = "Crop Cover Photo";
-        cropImageOptions.activityMenuIconColor = 0xFFFFFFFF;
-        cropImageOptions.allowRotation = true;
-        cropImageOptions.allowFlipping = true;
-        cropImageOptions.showCropOverlay = true;
-        cropImageOptions.showProgressBar = true;
-        cropImageOptions.autoZoomEnabled = true;
-
-        CropImageContractOptions cropImageContractOptions = new CropImageContractOptions(null, cropImageOptions);
-        cropImageLauncher.launch(cropImageContractOptions);
+    private void openPhotoPicker(boolean withCamera) {
+        CropImageOptions options = new CropImageOptions();
+        options.imageSourceIncludeGallery = true;
+        options.imageSourceIncludeCamera = withCamera;
+        options.aspectRatioX = isSelectingCoverPhoto ? 16 : 1;
+        options.aspectRatioY = isSelectingCoverPhoto ? 9 : 1;
+        options.cropShape = isSelectingCoverPhoto ? CropImageView.CropShape.RECTANGLE : CropImageView.CropShape.OVAL;
+        options.activityTitle = isSelectingCoverPhoto ? "Crop Cover Photo" : "Crop Profile Picture";
+        options.guidelines = CropImageView.Guidelines.ON;
+        options.fixAspectRatio = true;
+        options.outputCompressQuality = 80;
+        options.activityMenuIconColor = 0xFFFFFFFF;
+        options.allowRotation = true;
+        options.allowFlipping = true;
+        options.showCropOverlay = true;
+        options.showProgressBar = true;
+        options.autoZoomEnabled = true;
+        cropImageLauncher.launch(new CropImageContractOptions(null, options));
     }
 
     private void saveProfilePictureToDatabase(Uri imageUri) {

@@ -64,7 +64,7 @@
                         android:layout_height="80dp"
                         android:layout_gravity="center"
                         android:src="@drawable/ic_emergency_alert"
-                        android:tint="#D32F2F"/>
+                        app:tint="#D32F2F"/>
                 </FrameLayout>
 
                 <!-- Alert Title -->

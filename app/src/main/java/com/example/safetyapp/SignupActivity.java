@@ -17,18 +17,14 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
-import com.google.firebase.auth.*;
-import com.google.firebase.firestore.*;
-
-import java.util.HashMap;
-import java.util.Map;
+import com.example.safetyapp.helper.PhoneNumbers;
+import com.google.firebase.auth.FirebaseAuth;
 
 public class SignupActivity extends AppCompatActivity {
 
-    private EditText etEmail, etPassword, etConfirmPassword;
+    private EditText etName, etMobile, etEmail, etPassword, etConfirmPassword;
     private ProgressBar progressBar;
     private FirebaseAuth mAuth;
-    private FirebaseFirestore db;
     private boolean isPasswordVisible = false;
     private boolean isConfirmPasswordVisible = false;
 
@@ -50,9 +46,10 @@ public class SignupActivity extends AppCompatActivity {
                 }, null, Shader.TileMode.CLAMP);
         welcomeText.getPaint().setShader(textShader);
 
-        db = FirebaseFirestore.getInstance();
         mAuth = FirebaseAuth.getInstance();
 
+        etName = findViewById(R.id.et_name);
+        etMobile = findViewById(R.id.et_mobile);
         etEmail = findViewById(R.id.et_email);
         etPassword = findViewById(R.id.et_password);
         etConfirmPassword = findViewById(R.id.inputConfirmPassword);
@@ -95,8 +92,7 @@ public class SignupActivity extends AppCompatActivity {
         });
 
         findViewById(R.id.btn_signup).setOnClickListener(v -> signupUser());
-        findViewById(R.id.btn_go_to_login).setOnClickListener(v ->
-                startActivity(new Intent(this, LoginActivity.class)));
+        findViewById(R.id.btn_go_to_login).setOnClickListener(v -> finish()); // Back to the login screen.
     }
 
     private void signupUser() {
@@ -104,7 +100,21 @@ public class SignupActivity extends AppCompatActivity {
         String password = etPassword.getText().toString().trim();
         String confirmPassword = etConfirmPassword.getText().toString().trim();
 
+        String name = etName.getText().toString().trim();
+        String typedMobile = etMobile.getText().toString().trim();
+        String mobile = PhoneNumbers.normalize(this, typedMobile);
+
         // Input Validation
+        if (TextUtils.isEmpty(name)) {
+            etName.setError(getString(R.string.signup_needs_name));
+            etName.requestFocus();
+            return;
+        }
+        if (!typedMobile.isEmpty() && mobile == null) {
+            etMobile.setError(getString(R.string.contact_bad_number));
+            etMobile.requestFocus();
+            return;
+        }
         if (TextUtils.isEmpty(email)) {
             etEmail.setError("Email is required");
             etEmail.requestFocus();
@@ -132,31 +142,15 @@ public class SignupActivity extends AppCompatActivity {
                 .addOnCompleteListener(task -> {
                     progressBar.setVisibility(View.GONE);
                     if (task.isSuccessful()) {
-                        FirebaseUser user = mAuth.getCurrentUser();
-                        if (user != null) {
-                            saveUserDataToFirestore(user.getUid());
-                        }
+                        UserProfile.create(mAuth.getCurrentUser(), name, mobile);
+                        // Also closes the login screen, so that Back does not lead to it.
+                        startActivity(new Intent(this, MainActivity.class)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
                     } else {
                         Toast.makeText(this, "Sign up failed: " +
                                         (task.getException() != null ? task.getException().getMessage() : "Unknown error"),
                                 Toast.LENGTH_LONG).show();
                     }
-                });
-    }
-
-    private void saveUserDataToFirestore(String userId) {
-        Map<String, Object> user = new HashMap<>();
-        user.put("emergencyMessage", "HELP!!!");
-
-        db.collection("users").document(userId)
-                .set(user, SetOptions.merge())
-                .addOnSuccessListener(unused -> {
-                    Toast.makeText(this, "Account created successfully", Toast.LENGTH_SHORT).show();
-                    startActivity(new Intent(SignupActivity.this, MainActivity.class));
-                    finish();
-                })
-                .addOnFailureListener(e -> {
-                    Toast.makeText(this, "Failed to save user data: " + e.getMessage(), Toast.LENGTH_LONG).show();
                 });
     }
 }

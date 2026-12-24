@@ -2,10 +2,10 @@ package com.example.safetyapp;
 
 import android.Manifest;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -21,27 +21,23 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.core.app.ActivityCompat;
-import androidx.core.content.ContextCompat;
 import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
+import androidx.lifecycle.Lifecycle;
 
 import com.google.android.material.navigation.NavigationView;
 
 import com.example.safetyapp.helper.LocationServiceChecker;
 import com.example.safetyapp.sos.LocationFeed;
-import com.example.safetyapp.sos.SmsGateway;
 import com.example.safetyapp.sos.SosService;
 import com.example.safetyapp.sos.SosState;
 import com.example.safetyapp.sos.SosSync;
 import com.example.safetyapp.sos.SosTrigger;
+import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
-import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.ValueEventListener;
-
-import java.util.ArrayList;
-import java.util.List;
 
 public class MainActivity extends BaseActivity {
 
@@ -53,8 +49,8 @@ public class MainActivity extends BaseActivity {
     private Animation pulseRedAnimation;
     private boolean isSOSActive = false;
 
-    private static final int REQ_ALERT_PERMISSIONS = 1001;
     private static final int REQ_CAMERA_PERMISSION = 1002;
+    private static final String SETUP_SHOWN = "setup_shown";
 
     private SosSync sosSync;
 
@@ -70,7 +66,6 @@ public class MainActivity extends BaseActivity {
         pulseAnimation = AnimationUtils.loadAnimation(this, R.anim.pulse);
         pulseRedAnimation = AnimationUtils.loadAnimation(this, R.anim.pulse_red);
         sosSync = new SosSync(this);
-        requestAlertPermissions();
 
         // SOS Button click: starts the countdown, or reopens a running SOS
         startShakeButton.setOnClickListener(v -> SosService.trigger(this, SosTrigger.BUTTON));
@@ -87,56 +82,8 @@ public class MainActivity extends BaseActivity {
         ImageButton btnMenu = findViewById(R.id.btn_menu);
         btnMenu.setOnClickListener(v -> drawerLayout.openDrawer(GravityCompat.START));
 
-        // Set user info in nav header
         View headerView = navigationView.getHeaderView(0);
-        TextView navUserName = headerView.findViewById(R.id.nav_user_name);
-        TextView navUserEmail = headerView.findViewById(R.id.nav_user_email);
         ImageView navProfileImage = headerView.findViewById(R.id.nav_profile_image);
-
-        if (mAuth.getCurrentUser() != null) {
-            String userId = mAuth.getCurrentUser().getUid();
-
-            // Load user data from Firebase Database
-            DatabaseReference userRef = FirebaseDatabase.getInstance().getReference("Users").child(userId);
-            userRef.addListenerForSingleValueEvent(new ValueEventListener() {
-                @Override
-                public void onDataChange(DataSnapshot snapshot) {
-                    if (snapshot.exists()) {
-                        String name = snapshot.child("name").getValue(String.class);
-                        String email = snapshot.child("email").getValue(String.class);
-                        String photoBase64 = snapshot.child("photoBase64").getValue(String.class);
-
-                        navUserName.setText(name != null ? name : "User");
-                        navUserEmail.setText(email != null ? email : mAuth.getCurrentUser().getEmail());
-
-                        // Load profile picture from Base64
-                        if (photoBase64 != null && !photoBase64.isEmpty()) {
-                            try {
-                                byte[] decodedBytes = Base64.decode(photoBase64, Base64.DEFAULT);
-                                Bitmap bitmap = BitmapFactory.decodeByteArray(decodedBytes, 0, decodedBytes.length);
-                                navProfileImage.setImageBitmap(bitmap);
-                            } catch (Exception e) {
-                                navProfileImage.setImageResource(R.drawable.user_profile);
-                            }
-                        } else {
-                            navProfileImage.setImageResource(R.drawable.user_profile);
-                        }
-                    } else {
-                        navUserName.setText(mAuth.getCurrentUser().getDisplayName() != null ?
-                                mAuth.getCurrentUser().getDisplayName() : "User");
-                        navUserEmail.setText(mAuth.getCurrentUser().getEmail());
-                    }
-                }
-
-                @Override
-                public void onCancelled(DatabaseError error) {
-                    if (mAuth.getCurrentUser() == null) return; // Logged out in the meantime.
-                    navUserName.setText(mAuth.getCurrentUser().getDisplayName() != null ?
-                            mAuth.getCurrentUser().getDisplayName() : "User");
-                    navUserEmail.setText(mAuth.getCurrentUser().getEmail());
-                }
-            });
-        }
 
         // Make profile image clickable to change picture
         navProfileImage.setOnClickListener(v -> {
@@ -189,8 +136,14 @@ public class MainActivity extends BaseActivity {
         SosService.refresh(this);
         LocationFeed.remember(this);
 
-        boolean voiceEnabled = getSharedPreferences(SosService.SETTINGS, MODE_PRIVATE)
-                .getBoolean("voice_detection", false);
+        SharedPreferences settings = getSharedPreferences(SosService.SETTINGS, MODE_PRIVATE);
+        // Offered once. After that the notification says so if something essential is missing.
+        if (!SetupActivity.isReady(this) && !settings.getBoolean(SETUP_SHOWN, false)) {
+            settings.edit().putBoolean(SETUP_SHOWN, true).apply();
+            startActivity(new Intent(this, SetupActivity.class));
+        }
+
+        boolean voiceEnabled = settings.getBoolean("voice_detection", false);
         findViewById(R.id.btn_ai_voice).setVisibility(voiceEnabled ? View.VISIBLE : View.GONE);
         if (voiceEnabled) VoiceDetectionService.start(this);
     }
@@ -227,47 +180,39 @@ public class MainActivity extends BaseActivity {
         // Background service handles all shake detection
         // No in-app shake detection needed
 
-        // Reload profile picture in navigation drawer
-        if (mAuth.getCurrentUser() != null && navigationView != null) {
-            String userId = mAuth.getCurrentUser().getUid();
-            DatabaseReference userRef = FirebaseDatabase.getInstance().getReference("Users").child(userId);
+        showUserInDrawer();
+    }
 
-            View headerView = navigationView.getHeaderView(0);
-            ImageView navProfileImage = headerView.findViewById(R.id.nav_profile_image);
-            TextView navUserName = headerView.findViewById(R.id.nav_user_name);
-            TextView navUserEmail = headerView.findViewById(R.id.nav_user_email);
+    private void showUserInDrawer() {
+        FirebaseUser user = mAuth.getCurrentUser();
+        if (user == null) return;
+        View header = navigationView.getHeaderView(0);
+        ImageView photo = header.findViewById(R.id.nav_profile_image);
+        TextView name = header.findViewById(R.id.nav_user_name);
+        ((TextView) header.findViewById(R.id.nav_user_email)).setText(user.getEmail());
 
-            userRef.addListenerForSingleValueEvent(new ValueEventListener() {
-                @Override
-                public void onDataChange(DataSnapshot snapshot) {
-                    if (snapshot.exists()) {
-                        String name = snapshot.child("name").getValue(String.class);
-                        String email = snapshot.child("email").getValue(String.class);
-                        String photoBase64 = snapshot.child("photoBase64").getValue(String.class);
-
-                        navUserName.setText(name != null ? name : "User");
-                        navUserEmail.setText(email != null ? email : mAuth.getCurrentUser().getEmail());
-
-                        if (photoBase64 != null && !photoBase64.isEmpty()) {
-                            try {
-                                byte[] decodedBytes = Base64.decode(photoBase64, Base64.DEFAULT);
-                                Bitmap bitmap = BitmapFactory.decodeByteArray(decodedBytes, 0, decodedBytes.length);
-                                navProfileImage.setImageBitmap(bitmap);
-                            } catch (Exception e) {
-                                navProfileImage.setImageResource(R.drawable.ic_profile);
-                            }
-                        } else {
-                            navProfileImage.setImageResource(R.drawable.ic_profile);
+        FirebaseDatabase.getInstance().getReference("Users").child(user.getUid())
+                .addListenerForSingleValueEvent(new ValueEventListener() {
+                    @Override
+                    public void onDataChange(@NonNull DataSnapshot details) {
+                        String stored = UserProfile.valueOf(details, "name");
+                        if (stored.isEmpty()) stored = UserProfile.real(user.getDisplayName());
+                        name.setText(stored.isEmpty() ? getString(R.string.profile_add_name) : stored);
+                        photo.setImageResource(R.drawable.ic_profile);
+                        try {
+                            byte[] image = Base64.decode(UserProfile.valueOf(details, "photoBase64"), Base64.DEFAULT);
+                            Bitmap bitmap = BitmapFactory.decodeByteArray(image, 0, image.length);
+                            if (bitmap != null) photo.setImageBitmap(bitmap);
+                        } catch (IllegalArgumentException e) {
+                            // Not an image. The default stays.
                         }
                     }
-                }
 
-                @Override
-                public void onCancelled(DatabaseError error) {
-                    // Keep existing values
-                }
-            });
-        }
+                    @Override
+                    public void onCancelled(@NonNull DatabaseError error) {
+                        // Keep what is shown.
+                    }
+                });
     }
 
     private void checkLocationServiceStatus() {
@@ -278,33 +223,18 @@ public class MainActivity extends BaseActivity {
 
             // Optionally show dialog after a delay to not interrupt user flow
             new Handler(Looper.getMainLooper()).postDelayed(() -> {
-                if (!LocationServiceChecker.isLocationServiceEnabled(this)) {
+                // By now the user may have gone elsewhere, or logged out.
+                if (getLifecycle().getCurrentState() == Lifecycle.State.RESUMED
+                        && !LocationServiceChecker.isLocationServiceEnabled(this)) {
                     LocationServiceChecker.showLocationServiceDialog(this);
                 }
             }, 2000);
         }
     }
 
-    /** In one request: Android ignores a second one while the first is still on screen. */
-    private void requestAlertPermissions() {
-        List<String> missing = new ArrayList<>();
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) {
-            missing.add(Manifest.permission.SEND_SMS);
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            missing.add(Manifest.permission.POST_NOTIFICATIONS);
-        }
-        if (!missing.isEmpty()) {
-            ActivityCompat.requestPermissions(this, missing.toArray(new String[0]), REQ_ALERT_PERMISSIONS);
-        }
-    }
-
     @Override public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == REQ_ALERT_PERMISSIONS && !SmsGateway.isAllowed(this)) {
-            Toast.makeText(this, "SMS permission denied. An SOS cannot alert your contacts.", Toast.LENGTH_LONG).show();
-        } else if (requestCode == REQ_CAMERA_PERMISSION) {
+        if (requestCode == REQ_CAMERA_PERMISSION) {
             boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
             if (granted) VideoRecordingService.start(this);
             else Toast.makeText(this, R.string.video_needs_camera, Toast.LENGTH_LONG).show();

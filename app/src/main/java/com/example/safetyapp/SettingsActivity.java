@@ -26,7 +26,7 @@ import com.google.android.material.switchmaterial.SwitchMaterial;
 
 public class SettingsActivity extends BaseActivity {
 
-    private SwitchMaterial switchSound, switchVibration, switchContacts, switchVoiceDetection;
+    private SwitchMaterial switchSound, switchVibration, switchVoiceDetection;
     private Spinner spinnerPressCount, spinnerShakeCount;
     private SharedPreferences prefs;
 
@@ -34,7 +34,6 @@ public class SettingsActivity extends BaseActivity {
     private static final int[] PRESS_COUNTS = {0, 2, 3, 4, 5};
     private static final int[] SHAKE_COUNTS = {0, 1, 2, 3, 4, 5};
 
-    private static final int REQ_CONTACTS_PERMISSION = 1001;
     private static final int REQ_RECORD_AUDIO_PERMISSION = 1002;
 
     @Override
@@ -48,35 +47,21 @@ public class SettingsActivity extends BaseActivity {
 
         switchSound = findViewById(R.id.switch_sound);
         switchVibration = findViewById(R.id.switch_vibration);
-        switchContacts = findViewById(R.id.switch_contacts);
         switchVoiceDetection = findViewById(R.id.switch_voice_detection);
         spinnerPressCount = findViewById(R.id.spinner_press_count);
         spinnerShakeCount = findViewById(R.id.spinner_shake_count);
         // Load switch preferences
 
-        switchSound.setChecked(prefs.getBoolean("sound", true));
+        switchSound.setChecked(prefs.getBoolean("sound", false)); // A beep could give the user away.
         switchVibration.setChecked(prefs.getBoolean("vibration", true));
-        switchContacts.setChecked(prefs.getBoolean("contacts", false));
         switchVoiceDetection.setChecked(prefs.getBoolean("voice_detection", false));
 
         switchSound.setOnCheckedChangeListener((buttonView, isChecked) -> {
             prefs.edit().putBoolean("sound", isChecked).apply();
-            Toast.makeText(this, "Sound " + (isChecked ? "enabled" : "disabled"), Toast.LENGTH_SHORT).show();
         });
 
         switchVibration.setOnCheckedChangeListener((buttonView, isChecked) -> {
             prefs.edit().putBoolean("vibration", isChecked).apply();
-            Toast.makeText(this, "Vibration " + (isChecked ? "enabled" : "disabled"), Toast.LENGTH_SHORT).show();
-        });
-
-        switchContacts.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (isChecked && ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS)
-                    != PackageManager.PERMISSION_GRANTED) {
-                ActivityCompat.requestPermissions(this,
-                        new String[]{Manifest.permission.READ_CONTACTS},
-                        REQ_CONTACTS_PERMISSION);
-            }
-            prefs.edit().putBoolean("contacts", isChecked).apply();
         });
 
         switchVoiceDetection.setOnCheckedChangeListener((buttonView, isChecked) -> {
@@ -89,6 +74,7 @@ public class SettingsActivity extends BaseActivity {
             }
         });
 
+        findViewById(R.id.card_permissions).setOnClickListener(v -> startActivity(new Intent(this, SetupActivity.class)));
         setUpCountSpinner(spinnerPressCount, PRESS_COUNTS, SosService.SETTING_PRESSES);
         setUpCountSpinner(spinnerShakeCount, SHAKE_COUNTS, SosService.SETTING_SHAKES);
     }
@@ -146,13 +132,7 @@ public class SettingsActivity extends BaseActivity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
 
-        if (requestCode == REQ_CONTACTS_PERMISSION) {
-            if (grantResults.length > 0 && grantResults[0] != PackageManager.PERMISSION_GRANTED) {
-                Toast.makeText(this, "Permission denied. You can enable it from settings.", Toast.LENGTH_LONG).show();
-                switchContacts.setChecked(false);
-                prefs.edit().putBoolean("contacts", false).apply();
-            }
-        } else if (requestCode == REQ_RECORD_AUDIO_PERMISSION) {
+        if (requestCode == REQ_RECORD_AUDIO_PERMISSION) {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 // RECORD_AUDIO permission granted
                 Toast.makeText(this, "✅ Microphone permission granted", Toast.LENGTH_SHORT).show();

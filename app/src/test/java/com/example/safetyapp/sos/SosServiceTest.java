@@ -22,6 +22,7 @@ import android.widget.TextView;
 
 import com.example.safetyapp.Contact;
 import com.example.safetyapp.R;
+import com.example.safetyapp.SetupActivity;
 import com.example.safetyapp.sos.SosState.Delivery;
 import com.example.safetyapp.sos.SosState.Phase;
 
@@ -37,6 +38,7 @@ import org.robolectric.android.controller.ServiceController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowSmsManager;
 import org.robolectric.shadows.ShadowSubscriptionManager;
+import org.robolectric.shadows.ShadowToneGenerator;
 
 import java.time.Duration;
 import java.util.Collections;
@@ -82,6 +84,29 @@ public class SosServiceTest {
         deliver("refresh");
         assertEquals(Notifications.GUARD, shadowOf(service.get()).getLastForegroundNotificationId());
         assertFalse(shadowOf(service.get()).isStoppedBySelf());
+    }
+
+    @Test
+    public void saysSoWhenAnSosCouldNotReachAnyone() {
+        shadowOf(app).denyPermissions(Manifest.permission.SEND_SMS);
+        deliver("refresh");
+        Notification notification = shadowOf(service.get()).getLastForegroundNotification();
+        assertEquals(app.getString(R.string.guard_no_sms),
+                String.valueOf(notification.extras.getCharSequence(Notification.EXTRA_TEXT)));
+        assertEquals(SetupActivity.class.getName(),
+                shadowOf(notification.contentIntent).getSavedIntent().getComponent().getClassName());
+    }
+
+    @Test
+    public void countdownIsSilentUnlessTheUserWantsABeep() {
+        ShadowToneGenerator.reset();
+        trigger();
+        wait(3_000);
+        assertEquals(0, ShadowToneGenerator.getPlayedTones().size());
+
+        app.getSharedPreferences(SosService.SETTINGS, Context.MODE_PRIVATE).edit().putBoolean("sound", true).commit();
+        wait(2_000);
+        assertEquals(2, ShadowToneGenerator.getPlayedTones().size());
     }
 
     @Test

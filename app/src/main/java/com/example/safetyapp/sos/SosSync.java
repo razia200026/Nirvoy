@@ -6,6 +6,8 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 
 import com.example.safetyapp.Contact;
+import com.example.safetyapp.UserProfile;
+import com.example.safetyapp.helper.PhoneNumbers;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
@@ -48,8 +50,10 @@ public final class SosSync {
         listen(user.child("countdown_timer_seconds"), data -> {
             if (data.exists()) store.setCountdownSeconds(data.getValue(Integer.class));
         });
-        listen(user.child("name"), data ->
-                store.setUserName(data.exists() ? data.getValue(String.class) : account.getDisplayName()));
+        listen(user.child("name"), data -> {
+            String name = UserProfile.real(data.getValue(String.class));
+            store.setUserName(name.isEmpty() ? account.getDisplayName() : name);
+        });
     }
 
     public void stop() {
@@ -67,6 +71,7 @@ public final class SosSync {
             if (contact == null || contact.getPhone() == null || contact.getPhone().trim().isEmpty()) continue;
             if (contact.getName() == null || contact.getName().isEmpty()) contact.setName(contact.getPhone());
             contact.setId(child.getKey());
+            contact.setPhone(PhoneNumbers.repair(contact.getPhone()));
             contacts.add(contact);
         }
         return contacts;

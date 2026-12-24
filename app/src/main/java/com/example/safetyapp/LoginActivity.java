@@ -139,7 +139,10 @@ public class LoginActivity extends AppCompatActivity {
         mAuth.signInWithCredential(credential)
                 .addOnCompleteListener(this, task -> {
                     if (task.isSuccessful()) {
-                        Toast.makeText(this, "Signed in as: " + mAuth.getCurrentUser().getEmail(), Toast.LENGTH_SHORT).show();
+                        FirebaseUser user = mAuth.getCurrentUser();
+                        AdditionalUserInfo info = task.getResult().getAdditionalUserInfo();
+                        if (info != null && info.isNewUser()) UserProfile.create(user, user.getDisplayName(), null);
+                        Toast.makeText(this, "Signed in as: " + user.getEmail(), Toast.LENGTH_SHORT).show();
                         navigateToMain();
                     } else {
                         Exception e = task.getException();

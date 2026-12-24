@@ -184,7 +184,7 @@
                                 android:layout_width="36dp"
                                 android:layout_height="36dp"
                                 android:src="@drawable/ic_microphone"
-                                android:tint="#5E35B1"
+                                app:tint="#5E35B1"
                                 android:elevation="5dp"
                                 android:padding="7dp"
                                 android:background="@drawable/circle_white_shadow"/>
@@ -306,7 +306,7 @@
                             android:layout_width="15dp"
                             android:layout_height="15dp"
                             android:src="@drawable/ic_expand_more"
-                            android:tint="#1976D2"/>
+                            app:tint="#1976D2"/>
                     </LinearLayout>
 
                     <!-- Expandable Content (Hidden by default) -->
@@ -462,7 +462,7 @@
                             android:layout_width="15dp"
                             android:layout_height="15dp"
                             android:src="@drawable/ic_expand_more"
-                            android:tint="#F57C00"/>
+                            app:tint="#F57C00"/>
                     </LinearLayout>
 
                     <!-- Expandable Content (Hidden by default) -->
@@ -583,7 +583,7 @@
                             android:layout_width="22dp"
                             android:layout_height="22dp"
                             android:src="@drawable/ic_speech_recognition"
-                            android:tint="#2196F3"/>
+                            app:tint="#2196F3"/>
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -637,7 +637,7 @@
                             android:layout_width="34dp"
                             android:layout_height="34dp"
                             android:src="@drawable/ic_voice_enrollment"
-                            android:tint="#5245A1"
+                            app:tint="#5245A1"
                             android:padding="5dp"
                             android:background="@drawable/circle_white"
                             android:layout_marginEnd="10dp"/>

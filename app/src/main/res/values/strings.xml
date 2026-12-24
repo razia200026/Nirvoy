@@ -47,6 +47,65 @@
     <string name="guard_power">Press power %1$d times to send an SOS</string>
     <string name="guard_no_contacts">Add an emergency contact so an SOS can reach someone</string>
 
+    <string name="guard_no_sms">SMS is not allowed, so an SOS cannot reach anyone. Tap to fix.</string>
+
+    <!-- Setup checklist -->
+    <string name="setup_title">Get ready for an SOS</string>
+    <string name="setup_intro">An SOS can only work if your phone allows a few things. You can change these at any time in Settings.</string>
+    <string name="setup_ready">Everything an SOS needs is allowed.</string>
+    <string name="setup_needed">Needed</string>
+    <string name="setup_recommended">Recommended</string>
+    <string name="setup_optional">Optional</string>
+    <string name="setup_allow">Allow</string>
+    <string name="setup_allow_item">Allow %1$s</string>
+    <string name="setup_allowed">✓ Allowed</string>
+    <string name="setup_done">Done</string>
+    <string name="setup_sms">Text messages</string>
+    <string name="setup_sms_why">Sends the SOS to your emergency contacts. Without this they get nothing.</string>
+    <string name="setup_location">Location</string>
+    <string name="setup_location_why">Tells them where you are. Choose “Precise” if your phone asks.</string>
+    <string name="setup_notifications">Notifications</string>
+    <string name="setup_notifications_why">Shows the countdown with a Cancel button while you use another app.</string>
+    <string name="setup_background">Location all the time</string>
+    <string name="setup_background_why">Finds you when an SOS starts while the app is closed. Only used during an SOS or when you share your location.</string>
+    <string name="setup_overlay">Show over other apps</string>
+    <string name="setup_overlay_why">Opens the SOS screen on top of whatever you are doing.</string>
+    <string name="setup_full_screen">Full-screen alerts</string>
+    <string name="setup_full_screen_why">Opens the SOS screen over the lock screen.</string>
+    <string name="setup_battery">Unrestricted battery</string>
+    <string name="setup_battery_why">Keeps Android from switching your protection off in the background.</string>
+    <string name="setup_video">Camera and microphone</string>
+    <string name="setup_video_why">Records video during an SOS. It stays on your phone.</string>
+
+    <!-- Account -->
+    <string name="profile_not_set">Not set</string>
+    <string name="profile_add_name">Add your name</string>
+    <string name="profile_updated">Profile updated</string>
+    <string name="profile_not_saved">Your changes could not be saved</string>
+    <string name="signup_name">Your name</string>
+    <string name="signup_name_hint">Shown to your contacts in an SOS</string>
+    <string name="signup_mobile">Mobile number (optional)</string>
+    <string name="signup_mobile_hint">Enter your mobile number</string>
+    <string name="signup_needs_name">Enter your name, so your contacts know who needs help</string>
+
+    <!-- Emergency contacts -->
+    <string name="contact_needs_name">Enter a name</string>
+    <string name="contact_bad_number">This is not a phone number</string>
+    <string name="contact_duplicate">You already have this number</string>
+    <string name="contact_added">Contact added</string>
+    <string name="contact_updated">Contact updated</string>
+    <string name="contact_deleted">Contact deleted</string>
+    <string name="contact_not_saved">The change could not be saved</string>
+    <string name="contact_no_picker">No contacts app found</string>
+
+    <!-- Settings -->
+    <string name="settings_permissions">Permissions</string>
+    <string name="settings_beep">Beep during countdown</string>
+    <string name="settings_vibrate">Vibrate during countdown</string>
+    <string name="settings_shake">Shakes for SOS</string>
+    <string name="settings_shake_battery">Uses some battery, because the phone cannot sleep deeply</string>
+    <string name="settings_presses">Power presses for SOS</string>
+
     <!-- Video -->
     <string name="video_recording_title">Recording video</string>
     <string name="video_recording_text">Stops by itself after 60 seconds</string>

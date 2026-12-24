@@ -2,7 +2,6 @@ package com.example.safetyapp;
 
 import android.Manifest;
 import android.content.pm.PackageManager;
-import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
@@ -26,7 +25,6 @@ import com.google.firebase.auth.FirebaseUser;
 public class LiveLocation extends BaseActivity {
 
     private static final int LOCATION_PERMISSION_CODE = 101;
-    private static final int BACKGROUND_LOCATION_PERMISSION_CODE = 103;
     private static final int SMS_PERMISSION_CODE = 102;
 
     private Button btnShare;
@@ -87,15 +85,9 @@ public class LiveLocation extends BaseActivity {
     private void startLiveTrackingWithMethod(String method) {
         if (isMissing(Manifest.permission.ACCESS_FINE_LOCATION)) {
             ActivityCompat.requestPermissions(this,
-                    new String[]{Manifest.permission.ACCESS_FINE_LOCATION},
+                    // Android ignores a request for the precise location alone.
+                    new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION},
                     LOCATION_PERMISSION_CODE);
-            return;
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-                && isMissing(Manifest.permission.ACCESS_BACKGROUND_LOCATION)) {
-            ActivityCompat.requestPermissions(this,
-                    new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION},
-                    BACKGROUND_LOCATION_PERMISSION_CODE);
             return;
         }
         if ("sms".equals(method) && !SmsGateway.isAllowed(this)) {
@@ -126,20 +118,9 @@ public class LiveLocation extends BaseActivity {
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == LOCATION_PERMISSION_CODE || requestCode == BACKGROUND_LOCATION_PERMISSION_CODE || requestCode == SMS_PERMISSION_CODE) {
-            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                if (requestCode == BACKGROUND_LOCATION_PERMISSION_CODE) {
-                    Toast.makeText(this, "Background location permission granted. Your location will be tracked even when app is minimized.", Toast.LENGTH_LONG).show();
-                } else {
-                    Toast.makeText(this, "Permission granted, tap the button again.", Toast.LENGTH_SHORT).show();
-                }
-            } else {
-                if (requestCode == BACKGROUND_LOCATION_PERMISSION_CODE) {
-                    Toast.makeText(this, "Background location permission is required for continuous tracking", Toast.LENGTH_LONG).show();
-                } else {
-                    Toast.makeText(this, "Permission denied", Toast.LENGTH_SHORT).show();
-                }
-            }
+        if (requestCode == LOCATION_PERMISSION_CODE || requestCode == SMS_PERMISSION_CODE) {
+            boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            Toast.makeText(this, granted ? "Permission granted, tap the button again." : "Permission denied", Toast.LENGTH_SHORT).show();
         }
     }
 }

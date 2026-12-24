@@ -19,11 +19,11 @@ public class InCaseEmergencyActivity extends BaseActivity {
 
         // Setup all emergency services
         setupService(R.id.service_police, "Police", "999", R.drawable.e911_emergency_24px);
-        setupService(R.id.service_ambulance, "Ambulance", "103", R.drawable.ambulance_24px);
+        setupService(R.id.service_ambulance, "Ambulance", "999", R.drawable.ambulance_24px);
         setupService(R.id.service_fire, "Fire Service", "102", R.drawable.fire_truck_24px);
-        setupService(R.id.service_hospital, "Local Hospital", "16263", R.drawable.ambulance_24px);
+        setupService(R.id.service_hospital, "Health Advice Line", "16263", R.drawable.ambulance_24px);
         setupService(R.id.service_child, "Child Helpline", "1098", R.drawable.account_child_24px);
-        setupService(R.id.service_women, "Violence Against Women", "109", R.drawable.account_child_24px);
+        setupService(R.id.service_women, "Violence Against Women and Children", "109", R.drawable.account_child_24px);
     }
 
     private void setupService(int serviceId, String name, String phone, int iconRes) {

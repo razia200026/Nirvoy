@@ -26,6 +26,7 @@
     <color name="accent_teal">#14B8A6</color>
     <color name="sos_red">#DC2626</color>
     <color name="sos_background">#B71C1C</color>
+    <color name="brand">#5245A1</color>
     <color name="card_background">#FFFFFF</color>
     <color name="text_primary">#1F2937</color>
     <color name="text_secondary">#6B7280</color>

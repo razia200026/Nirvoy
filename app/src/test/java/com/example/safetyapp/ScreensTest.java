@@ -3,16 +3,22 @@ package com.example.safetyapp;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
+import android.Manifest;
 import android.app.AlertDialog;
 import android.app.Application;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Looper;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
 import android.widget.Spinner;
+import android.widget.TextView;
 
 import com.example.safetyapp.sos.Notifications;
 import com.example.safetyapp.sos.SosService;
@@ -28,6 +34,8 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowAlertDialog;
+
+import java.time.Duration;
 
 /** Opens screens without a signed-in user, against a Firebase project that does not exist. */
 @RunWith(RobolectricTestRunner.class)
@@ -91,6 +99,68 @@ public class ScreensTest {
         ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick();
         shadowOf(Looper.getMainLooper()).idle();
         assertTrue(settings.getBoolean("voice_detection", false));
+    }
+
+    @Test
+    public void appOpensWithoutDemandingPermissions() {
+        SplashActivity splash = Robolectric.buildActivity(SplashActivity.class).setup().get();
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1));
+        assertNull(shadowOf(splash).getLastRequestedPermission());
+        assertNull(ShadowAlertDialog.getLatestAlertDialog());
+        assertEquals(MainActivity.class.getName(),
+                shadowOf(splash).getNextStartedActivity().getComponent().getClassName());
+        assertTrue(splash.isFinishing());
+    }
+
+    @Test
+    public void setupShowsWhatIsAllowedAndWhatIsMissing() {
+        shadowOf(app).grantPermissions(Manifest.permission.SEND_SMS);
+        SetupActivity screen = Robolectric.buildActivity(SetupActivity.class).create().resume().get();
+        assertFalse(SetupActivity.isReady(screen));
+        assertEquals(View.GONE, button(screen, R.string.setup_sms).getVisibility());
+        assertEquals(View.VISIBLE, button(screen, R.string.setup_location).getVisibility());
+
+        button(screen, R.string.setup_location).performClick();
+        assertEquals(Manifest.permission.ACCESS_FINE_LOCATION,
+                shadowOf(screen).getLastRequestedPermission().requestedPermissions[0]);
+    }
+
+    @Test
+    public void signUpNeedsANameForTheSos() {
+        SignupActivity screen = Robolectric.buildActivity(SignupActivity.class).setup().get();
+        screen.findViewById(R.id.btn_signup).performClick();
+        assertNotNull(((EditText) screen.findViewById(R.id.et_name)).getError());
+
+        ((EditText) screen.findViewById(R.id.et_name)).setText("Munna");
+        ((EditText) screen.findViewById(R.id.et_mobile)).setText("not a number");
+        screen.findViewById(R.id.btn_signup).performClick();
+        assertNotNull(((EditText) screen.findViewById(R.id.et_mobile)).getError());
+    }
+
+    @Test
+    public void ambulanceDials999() {
+        InCaseEmergencyActivity screen = Robolectric.buildActivity(InCaseEmergencyActivity.class).create().get();
+        screen.findViewById(R.id.service_ambulance).performClick();
+        assertEquals("tel:999", shadowOf(screen).getNextStartedActivity().getDataString());
+    }
+
+    @Test
+    public void exampleTextsAreNotTakenForRealDetails() {
+        assertEquals("", UserProfile.real("Full Name"));
+        assertEquals("", UserProfile.real("+1234567890"));
+        assertEquals("", UserProfile.real(null));
+        assertEquals("Munna", UserProfile.real(" Munna "));
+    }
+
+    private static View button(SetupActivity screen, int title) {
+        ViewGroup list = screen.findViewById(R.id.list_setup);
+        for (int i = 0; i < list.getChildCount(); i++) {
+            TextView text = list.getChildAt(i).findViewById(R.id.tv_setup_title);
+            if (screen.getString(title).contentEquals(text.getText())) {
+                return list.getChildAt(i).findViewById(R.id.btn_setup_allow);
+            }
+        }
+        throw new AssertionError("not in the list");
     }
 
     private static void choose(Spinner spinner, String value) {

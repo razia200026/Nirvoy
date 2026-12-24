@@ -110,7 +110,7 @@
                 android:id="@+id/username"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="User Name"
+                tools:text="User Name"
                 android:textColor="#50469C"
                 android:textSize="@dimen/text_app_name"
                 android:textStyle="bold"
@@ -121,7 +121,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="user@email.com"
+                tools:text="user@email.com"
                 android:textColor="#6C757D"
                 android:textSize="14sp" />
 
@@ -224,7 +224,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="Full Name"
+                            tools:text="Full Name"
                             android:textColor="@color/text_primary"
                             android:textSize="16sp"
                             android:fontFamily="sans-serif-medium" />
@@ -295,7 +295,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="+1234567890"
+                            tools:text="+1234567890"
                             android:textColor="@color/text_primary"
                             android:textSize="16sp"
                             android:fontFamily="sans-serif-medium" />
@@ -367,7 +367,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="email@example.com"
+                            tools:text="email@example.com"
                             android:textColor="@color/text_primary"
                             android:textSize="16sp"
                             android:fontFamily="sans-serif-medium" />
@@ -375,20 +375,6 @@
                     </LinearLayout>
 
                 </LinearLayout>
-
-                <EditText
-                    android:id="@+id/edit_email"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="56dp"
-                    android:layout_marginTop="8dp"
-                    android:background="@drawable/edit_text_bg"
-                    android:hint="Enter Email"
-                    android:inputType="textEmailAddress"
-                    android:padding="12dp"
-                    android:textColor="@color/text_primary"
-                    android:textSize="15sp"
-                    android:visibility="gone" />
             </LinearLayout>
 
             <!-- Divider -->
@@ -437,7 +423,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="Your Address"
+                            tools:text="Your Address"
                             android:textColor="@color/text_primary"
                             android:textSize="16sp"
                             android:fontFamily="sans-serif-medium" />

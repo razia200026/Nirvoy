@@ -96,7 +96,7 @@ Nirvoy addresses these challenges through:
 - **Web-based tracking interface** at `https://safetyapp-2042f.web.app/track?id={shareId}`
 - **Links stop working after 24 hours** for privacy
 
-#### 🗺️ Safe Zones (Geofencing)
+#### 🗺️ Safe Zones (Geofencing) — planned, not built yet
 - **Circular geofences** with configurable radius (50m - 5km)
 - **Entry/exit notifications**
 - **Multiple zones** (home, work, school)
@@ -160,22 +160,18 @@ Nirvoy addresses these challenges through:
 implementation(platform("com.google.firebase:firebase-bom:32.7.0"))
 implementation("com.google.firebase:firebase-auth")              // Authentication
 implementation("com.google.firebase:firebase-database:21.0.0")   // Realtime Database
-implementation("com.google.firebase:firebase-firestore")         // Firestore
-implementation("com.google.firebase:firebase-storage:21.0.1")    // File Storage
 // Firebase Hosting for live tracking web interface
 ```
 
 ### **Google Play Services**
 ```kotlin
 implementation("com.google.android.gms:play-services-location:21.3.0")  // GPS Tracking
-implementation("com.google.android.gms:play-services-maps:19.2.0")      // Map Display
 implementation("com.google.android.gms:play-services-auth:21.3.0")      // Google Sign-In
 ```
 
 ### **Machine Learning**
 ```kotlin
 implementation("org.tensorflow:tensorflow-lite:2.14.0")    // TensorFlow Lite Runtime
-implementation("com.google.mlkit:face-detection:16.1.7")   // ML Kit Face Detection
 ```
 
 ### **Camera & Media**
@@ -193,15 +189,12 @@ implementation("androidx.camera:camera-view:1.3.1")
 implementation("com.google.android.material:material:1.9.0")      // Material Design
 implementation("androidx.appcompat:appcompat:1.6.1")              // AppCompat
 implementation("androidx.constraintlayout:constraintlayout:2.1.4") // ConstraintLayout
-implementation("com.github.bumptech.glide:glide:4.16.0")          // Image Loading
 implementation("com.vanniktech:android-image-cropper:4.5.0")      // Image Cropper
-implementation("jp.wasabeef:blurry:4.0.0")                        // Blur Effects
 ```
 
 ### **Utilities & Support**
 ```kotlin
 implementation("androidx.lifecycle:lifecycle-service:2.6.2")      // Lifecycle Service
-implementation("androidx.browser:browser:1.5.0")                  // Browser Support
 implementation("com.google.guava:guava:31.1-android")            // Guava (CameraX dependency)
 ```
 
@@ -251,7 +244,6 @@ implementation("com.google.guava:guava:31.1-android")            // Guava (Camer
 │     Firebase, SharedPreferences, Local Storage           │
 │  • Firebase Authentication                               │
 │  • Firebase Realtime Database                            │
-│  • Firebase Storage                                      │
 │  • SharedPreferences                                     │
 └─────────────────────────────────────────────────────────┘
 ```
@@ -410,7 +402,7 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 
 ### Step 5: Configure Application
 
-1. **Launch App** → Complete permission requests
+1. **Launch App** and log in → go through the checklist "Get ready for an SOS"
 2. **Sign Up/Login** using email
 3. **Add Emergency Contacts** in Settings
 4. **Customize Emergency Message**
@@ -429,18 +421,18 @@ Safety-App/
 │   │   │   ├── java/com/example/safetyapp/
 │   │   │   │   │
 │   │   │   │   ├── 📁 Activities
-│   │   │   │   │   ├── SplashActivity.java          # Entry point, permissions
+│   │   │   │   │   ├── SplashActivity.java          # Entry point
 │   │   │   │   │   ├── MainActivity.java            # Main UI with SOS button
 │   │   │   │   │   ├── LoginActivity.java           # User authentication
 │   │   │   │   │   ├── SignupActivity.java          # User registration
 │   │   │   │   │   ├── ProfileActivity.java         # Profile management
 │   │   │   │   │   ├── LiveLocation.java            # Live tracking UI
 │   │   │   │   │   ├── SaveSMSActivity.java         # Emergency contacts
-│   │   │   │   │   ├── SafeZoneActivity.java        # Geofence management
+│   │   │   │   │   ├── SafeZoneActivity.java        # "I'm safe" message
 │   │   │   │   │   ├── AIVoiceActivity.java         # Voice detection config
-│   │   │   │   │   ├── InCaseEmergencyActivity.java # ICE information
-│   │   │   │   │   ├── EvidenceRecordingActivity.java # Recording UI
+│   │   │   │   │   ├── InCaseEmergencyActivity.java # Emergency phone numbers
 │   │   │   │   │   ├── SettingsActivity.java        # App settings
+│   │   │   │   │   ├── SetupActivity.java           # Permission checklist
 │   │   │   │   │   ├── VoiceEnrollmentActivity.java # Voice training
 │   │   │   │   │   └── ResetPasswordActivity.java   # Password recovery
 │   │   │   │   │
@@ -453,36 +445,29 @@ Safety-App/
 │   │   │   │   │   ├── LiveLocationSession.java     # Live page on the web
 │   │   │   │   │   └── ...
 │   │   │   │   │
-│   │   │   │   ├── 📁 service/
-│   │   │   │   │   ├── VoiceDetectionService.java   # AI voice detection
-│   │   │   │   │   ├── VoiceMonitorService.java     # Alternative voice monitor
-│   │   │   │   │   ├── EmergencyService.java        # Emergency coordinator
-│   │   │   │   │   └── EvidenceUploadService.java   # Upload media to cloud
-│   │   │   │   │
-│   │   │   │   ├── 📁 helper/ (10 files)
+│   │   │   │   ├── 📁 helper/
 │   │   │   │   │   ├── EmergencyMessageHelper.java  # SMS/WhatsApp sender
-│   │   │   │   │   ├── SharedPreferencesHelper.java # Local data storage
+│   │   │   │   │   ├── PhoneNumbers.java            # Checks and completes phone numbers
 │   │   │   │   │   ├── PersonalizedVoiceHelper.java # Voice embeddings
 │   │   │   │   │   ├── EmergencyPhraseDetector.java # Keyword detection
 │   │   │   │   │   ├── EmergencyIntentClassifier.java # Intent classification
 │   │   │   │   │   ├── AmbientDistressDetector.java # Environmental sounds
 │   │   │   │   │   ├── VocalStressDetector.java     # Voice stress analysis
 │   │   │   │   │   ├── EmergencyTypeDetector.java   # Emergency categorization
-│   │   │   │   │   ├── FaceDetectionHelper.java     # Face recognition
 │   │   │   │   │   └── BackgroundKeywordDetector.java # Background keywords
 │   │   │   │   │
-│   │   │   │   ├── 📁 adapter/ (2 files)
-│   │   │   │   │   ├── ContactsAdapter.java         # Contact list adapter
-│   │   │   │   │   └── EmergencyServiceAdapter.java # Service list adapter
+│   │   │   │   ├── 📁 adapter/
+│   │   │   │   │   └── ContactsAdapter.java         # Contact list adapter
 │   │   │   │   │
 │   │   │   │   ├── 📁 Core Classes
 │   │   │   │   │   ├── NirvoyApp.java               # App start-up
+│   │   │   │   │   ├── UserProfile.java             # The user's own details in Firebase
 │   │   │   │   │   ├── LocationTrackingService.java # Location sharing started by hand
 │   │   │   │   │   ├── VideoRecordingService.java   # Background video recorder
+│   │   │   │   │   ├── VoiceDetectionService.java   # Voice trigger (experimental)
 │   │   │   │   │   ├── ShakeDetector.java           # Shake detection algorithm
 │   │   │   │   │   ├── BootReceiver.java            # Auto-start on boot
 │   │   │   │   │   ├── Contact.java                 # Contact data model
-│   │   │   │   │   ├── ContactUtils.java            # Contact utilities
 │   │   │   │   │   └── BaseActivity.java            # Base activity class
 │   │   │   │   │
 │   │   │   │   └── 📁 ui/theme/ (Kotlin files)
@@ -524,28 +509,21 @@ Safety-App/
 
 ## 🔒 Permissions Required
 
-### Runtime Permissions (Requested on First Launch)
+The app opens without demanding anything. After the first login, `SetupActivity` lists what an SOS
+needs, with a reason and a button for each. It stays available under Settings → Permissions.
 
-| Permission | Purpose | Critical |
-|------------|---------|----------|
-| `ACCESS_FINE_LOCATION` | Precise GPS coordinates for tracking | ✅ Yes |
-| `ACCESS_COARSE_LOCATION` | Approximate location fallback | ✅ Yes |
-| `ACCESS_BACKGROUND_LOCATION` | Always-on tracking during emergencies | ✅ Yes |
-| `SEND_SMS` | Emergency text messages to contacts | ✅ Yes |
-| `READ_CONTACTS` | Select emergency contacts from phone | ⚠️ Optional |
-| `RECORD_AUDIO` | Voice detection and audio evidence | ⚠️ Optional |
-| `CAMERA` | Video evidence recording | ⚠️ Optional |
-| `READ_PHONE_STATE` | Device state monitoring | ⚠️ Optional |
-| `POST_NOTIFICATIONS` (API 33+) | Show alert notifications | ✅ Yes |
-| `READ_MEDIA_IMAGES` (API 33+) | Access photos for profile | ⚠️ Optional |
+| Permission | Purpose | For an SOS |
+|------------|---------|------------|
+| `SEND_SMS` | Alerts the emergency contacts | ✅ Needed |
+| `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION` | Tells them where the user is | ✅ Needed |
+| `POST_NOTIFICATIONS` (API 33+) | Shows the countdown with a Cancel button | ✅ Needed |
+| `ACCESS_BACKGROUND_LOCATION` | Location when an SOS starts with the app closed | 👍 Recommended |
+| `SYSTEM_ALERT_WINDOW` | Opens the SOS screen over other apps | 👍 Recommended |
+| `USE_FULL_SCREEN_INTENT` (API 34+) | Opens the SOS screen over the lock screen | 👍 Recommended |
+| Battery optimization exemption | Keeps protection running in the background | 👍 Recommended |
+| `CAMERA`, `RECORD_AUDIO` | Video evidence, and the experimental voice trigger | ⚠️ Optional |
 
-### Special Permissions
-
-| Permission | Purpose | How to Grant |
-|------------|---------|--------------|
-| `SYSTEM_ALERT_WINDOW` | Emergency overlay dialogs | Settings activity |
-| Battery Optimization Exemption | Ensure background reliability | Settings activity |
-| `FOREGROUND_SERVICE` | Background operation | Auto-granted |
+Picking an emergency contact needs no permission: the user hands over a single number.
 
 ### Foreground Service Types (Android 14+)
 
@@ -664,7 +642,7 @@ See [`database.rules.json`](database.rules.json):
 | **Location Accuracy (Urban)** | 8-15 meters |
 | **Battery Drain (24h, all services)** | ~18% |
 | **Cold Start Time** | 1.2 seconds |
-| **APK Size** | 42 MB |
+| **APK Size** (release, arm64) | 14 MB |
 
 ---
 

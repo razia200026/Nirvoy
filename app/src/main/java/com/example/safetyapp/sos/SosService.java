@@ -10,6 +10,8 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.media.AudioAttributes;
+import android.media.AudioManager;
+import android.media.ToneGenerator;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Handler;
@@ -29,6 +31,7 @@ import androidx.lifecycle.MutableLiveData;
 
 import com.example.safetyapp.MainActivity;
 import com.example.safetyapp.R;
+import com.example.safetyapp.SetupActivity;
 import com.example.safetyapp.VideoRecordingService;
 import com.example.safetyapp.sos.SosState.Phase;
 import com.google.firebase.auth.FirebaseAuth;
@@ -284,7 +287,10 @@ public class SosService extends Service
         } else if (state.phase == Phase.ACTIVE && !activeText(state).equals(shownText)) {
             getSystemService(NotificationManager.class).notify(Notifications.SOS, sosNotification(state));
         }
-        if (state.secondsLeft != before.secondsLeft) vibrate();
+        if (state.phase == Phase.COUNTDOWN && state.secondsLeft != before.secondsLeft) {
+            vibrate();
+            beep();
+        }
     }
 
     private void onSosEnded() {
@@ -352,6 +358,18 @@ public class SosService extends Service
         handler.postDelayed(slowDownLocation, FAST_LOCATION_PERIOD_MS);
     }
 
+    /** Off unless the user wants it: a sound could give them away. */
+    private void beep() {
+        if (!getSharedPreferences(SETTINGS, MODE_PRIVATE).getBoolean("sound", false)) return;
+        try {
+            ToneGenerator tone = new ToneGenerator(AudioManager.STREAM_ALARM, ToneGenerator.MAX_VOLUME);
+            tone.startTone(ToneGenerator.TONE_PROP_BEEP, 150);
+            handler.postDelayed(tone::release, 400);
+        } catch (RuntimeException e) { // Thrown when the phone has no free audio channel.
+            Log.w(TAG, "No beep", e);
+        }
+    }
+
     private void vibrate() {
         if (!getSharedPreferences(SETTINGS, MODE_PRIVATE).getBoolean("vibration", true)) return;
         Vibrator vibrator = getSystemService(Vibrator.class);
@@ -405,7 +423,11 @@ public class SosService extends Service
         int shakes = settings.getInt(SETTING_SHAKES, DEFAULT_COUNT);
         int presses = settings.getInt(SETTING_PRESSES, DEFAULT_COUNT);
         String text;
-        if (store.contacts().isEmpty()) {
+        Class<?> screen = MainActivity.class;
+        if (!SmsGateway.isAllowed(this)) {
+            text = getString(R.string.guard_no_sms);
+            screen = SetupActivity.class;
+        } else if (store.contacts().isEmpty()) {
             text = getString(R.string.guard_no_contacts);
         } else if (shakes > 0 && presses > 0) {
             text = getString(R.string.guard_both, shakes, presses);
@@ -419,7 +441,7 @@ public class SosService extends Service
                 .setContentTitle(getString(R.string.guard_title))
                 .setContentText(text)
                 .setContentIntent(PendingIntent.getActivity(this, 0,
-                        new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE))
+                        new Intent(this, screen), PendingIntent.FLAG_IMMUTABLE))
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setOngoing(true)
                 .build();
