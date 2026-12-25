@@ -48,7 +48,7 @@ import java.util.List;
  * here and not in the screen, so the alert goes out even if the screen cannot be shown.
  */
 public class SosService extends Service
-        implements SosEngine.Host, SmsGateway.Listener, LiveLocationSession.Listener {
+        implements SosEngine.Host, SmsGateway.Listener, LiveLocationSession.Listener, TriggerSensors.Listener {
 
     /** What the user has chosen. The only file in Android's backup, see res/xml. */
     public static final String SETTINGS = "AppSettingsPrefs";
@@ -153,9 +153,19 @@ public class SosService extends Service
     }
 
     private static boolean wantsGuard(Context context) {
-        SharedPreferences settings = context.getSharedPreferences(SETTINGS, MODE_PRIVATE);
-        return SosStore.get(context).hasUser() && (settings.getInt(SETTING_SHAKES, DEFAULT_COUNT) > 0
-                || settings.getInt(SETTING_PRESSES, DEFAULT_COUNT) > 0 || VoiceSos.isOn(context));
+        return SosStore.get(context).hasUser()
+                && (shakes(context) > 0 || presses(context) > 0 || VoiceSos.isOn(context));
+    }
+
+    /** How many shakes start an SOS. 0 if shaking is off. */
+    public static int shakes(Context context) {
+        return context.getSharedPreferences(SETTINGS, MODE_PRIVATE)
+                .getInt(SETTING_SHAKES, ShakeSensor.isOnByDefault(context) ? DEFAULT_COUNT : 0);
+    }
+
+    /** How many presses of the power button start an SOS. 0 if they do not. */
+    public static int presses(Context context) {
+        return context.getSharedPreferences(SETTINGS, MODE_PRIVATE).getInt(SETTING_PRESSES, DEFAULT_COUNT);
     }
 
     @Override
@@ -165,7 +175,7 @@ public class SosService extends Service
         store = SosStore.get(this);
         engine = new SosEngine(this, new SosMessage(this));
         sms = new SmsGateway(this, this);
-        sensors = new TriggerSensors(this, this::startSos);
+        sensors = new TriggerSensors(this, this);
         locationFeed = new LocationFeed(this, this::onFix);
         addressFinder = new AddressFinder(this, this::onAddress);
         wakeLock = getSystemService(PowerManager.class)
@@ -254,10 +264,8 @@ public class SosService extends Service
 
     /** Follows the settings, and shuts the service down when there is nothing left to do. */
     private void applyGuard() {
-        SharedPreferences settings = getSharedPreferences(SETTINGS, MODE_PRIVATE);
         boolean signedIn = store.hasUser();
-        sensors.apply(signedIn ? settings.getInt(SETTING_SHAKES, DEFAULT_COUNT) : 0,
-                signedIn ? settings.getInt(SETTING_PRESSES, DEFAULT_COUNT) : 0);
+        sensors.apply(signedIn ? shakes(this) : 0, signedIn ? presses(this) : 0);
         updateWakeLock();
         if (wantsGuard(this)) Watchdog.start(this);
         else Watchdog.stop(this);
@@ -272,6 +280,16 @@ public class SosService extends Service
     private void updateWakeLock() {
         if (engine.phase() != Phase.IDLE || sensors.needsProcessorAwake()) wakeLock.acquire();
         else wakeLock.release();
+    }
+
+    @Override
+    public void onTriggered(SosTrigger trigger) {
+        startSos(trigger);
+    }
+
+    @Override
+    public void onNeedsChanged() {
+        updateWakeLock();
     }
 
     // --- What the engine asks for ---
@@ -294,6 +312,11 @@ public class SosService extends Service
     @Override
     public void sendSms(int token, String phone, String text) {
         sms.send(token, phone, text);
+    }
+
+    @Override
+    public long smsWaitMs(String text) {
+        return SmsGateway.waitMs(text);
     }
 
     @Override
@@ -507,9 +530,8 @@ public class SosService extends Service
     // --- Notifications ---
 
     private Notification guardNotification() {
-        SharedPreferences settings = getSharedPreferences(SETTINGS, MODE_PRIVATE);
-        int shakes = settings.getInt(SETTING_SHAKES, DEFAULT_COUNT);
-        int presses = settings.getInt(SETTING_PRESSES, DEFAULT_COUNT);
+        int shakes = shakes(this);
+        int presses = presses(this);
         String text;
         Intent screen = new Intent(this, MainActivity.class);
         if (!SmsGateway.isAllowed(this)) {

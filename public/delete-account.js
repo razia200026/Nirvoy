@@ -107,9 +107,10 @@
         const user = auth.currentUser;
         say('deleting');
         const sessions = await database.ref('LiveLocations').orderByChild('userId').equalTo(user.uid).get();
-        const all = [];
-        sessions.forEach(session => { all.push(session.ref.remove()); });
-        await Promise.all(all);
+        const gone = {};
+        sessions.forEach(session => { gone['LiveLocations/' + session.key] = null; });
+        for (let place = 0; place < 10; place++) gone[`LivePages/${user.uid}/p${place}`] = null;
+        await database.ref().update(gone);
         await database.ref('Users/' + user.uid).remove();
         await user.delete();
         show(null);

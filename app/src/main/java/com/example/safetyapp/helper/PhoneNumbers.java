@@ -15,6 +15,8 @@ import com.example.safetyapp.R;
 public final class PhoneNumbers {
 
     private static final int MIN_DIGITS = 6;
+    /** 15, and the digits to dial before a number abroad. */
+    private static final int MAX_DIGITS = 20;
 
     private PhoneNumbers() {
     }
@@ -38,7 +40,8 @@ public final class PhoneNumbers {
         if (international != null) return international;
         // Older phones do not know every current prefix, such as 013 and 014.
         if (country.equals("BD") && number.matches("01\\d{9}")) return "+88" + number;
-        return number.replace("+", "").length() >= MIN_DIGITS ? number : null;
+        int digits = number.replace("+", "").length();
+        return digits >= MIN_DIGITS && digits <= MAX_DIGITS ? number : null;
     }
 
     /**

@@ -3,7 +3,6 @@ package com.example.safetyapp.ui;
 import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.os.Bundle;
@@ -221,9 +220,8 @@ public class HomeFragment extends Fragment {
             hint.setText(R.string.sos_hint_active);
             return;
         }
-        SharedPreferences settings = requireContext().getSharedPreferences(SosService.SETTINGS, Context.MODE_PRIVATE);
-        int shakes = settings.getInt(SosService.SETTING_SHAKES, SosService.DEFAULT_COUNT);
-        int presses = settings.getInt(SosService.SETTING_PRESSES, SosService.DEFAULT_COUNT);
+        int shakes = SosService.shakes(requireContext());
+        int presses = SosService.presses(requireContext());
         String tap = getString(R.string.sos_hint);
         hint.setText(shakes > 0 && presses > 0 ? tap + "\n" + getString(R.string.home_gesture_both, shakes, presses)
                 : shakes > 0 ? tap + "\n" + getString(R.string.home_gesture_shake, shakes)

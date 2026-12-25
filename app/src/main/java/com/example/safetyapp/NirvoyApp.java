@@ -6,6 +6,7 @@ import android.content.Context;
 import androidx.appcompat.app.AppCompatDelegate;
 
 import com.example.safetyapp.sos.Notifications;
+import com.example.safetyapp.sos.ShakeSensor;
 import com.example.safetyapp.sos.SosService;
 import com.example.safetyapp.sos.SosStore;
 import com.example.safetyapp.voice.VoiceSos;
@@ -23,6 +24,7 @@ public class NirvoyApp extends Application {
         Notifications.createChannels(this);
         if (FirebaseApp.getApps(this).isEmpty()) return; // In the process of VoiceService, which needs nothing else.
         AppCompatDelegate.setDefaultNightMode(nightMode(this));
+        ShakeSensor.decide(this);
         // Keeps changes made without internet, such as a new contact, until they reach the server.
         FirebaseDatabase.getInstance().setPersistenceEnabled(true);
         FirebaseAuth.getInstance().addAuthStateListener(auth -> {

@@ -1,12 +1,8 @@
 package com.example.safetyapp;
 
-import android.hardware.Sensor;
-import android.hardware.SensorEvent;
-import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
-import android.os.SystemClock;
 
-public class ShakeDetector implements SensorEventListener {
+public class ShakeDetector {
     private static final float SHAKE_THRESHOLD_GRAVITY = 2.7F;
     private static final int SHAKE_SLOP_TIME_MS = 500;
     private static final int SHAKE_COUNT_RESET_TIME_MS = 3000;
@@ -31,17 +27,16 @@ public class ShakeDetector implements SensorEventListener {
         }
     }
 
-    @Override
-    public void onSensorChanged(SensorEvent event) {
-        float x = event.values[0];
-        float y = event.values[1];
-        float z = event.values[2];
+    /**
+     * @param values   from the motion sensor
+     * @param happened when, in milliseconds. Only the time between two movements matters.
+     */
+    public void onMovement(float[] values, long happened) {
+        float gX = values[0] / SensorManager.GRAVITY_EARTH;
+        float gY = values[1] / SensorManager.GRAVITY_EARTH;
+        float gZ = values[2] / SensorManager.GRAVITY_EARTH;
 
-        float gX = x / SensorManager.GRAVITY_EARTH;
-        float gY = y / SensorManager.GRAVITY_EARTH;
-        float gZ = z / SensorManager.GRAVITY_EARTH;
-
-        onForce((float) Math.sqrt(gX * gX + gY * gY + gZ * gZ), SystemClock.elapsedRealtime());
+        onForce((float) Math.sqrt(gX * gX + gY * gY + gZ * gZ), happened);
     }
 
     // Split out so the counting can be unit-tested without a sensor.
@@ -63,10 +58,5 @@ public class ShakeDetector implements SensorEventListener {
                 listener.onShake();
             }
         }
-    }
-
-    @Override
-    public void onAccuracyChanged(Sensor sensor, int accuracy) {
-        // Not used
     }
 }

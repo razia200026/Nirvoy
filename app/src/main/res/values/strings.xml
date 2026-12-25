@@ -102,6 +102,8 @@
     <string name="contact_needs_name">Enter a name</string>
     <string name="contact_bad_number">This is not a phone number</string>
     <string name="contact_duplicate">You already have this number</string>
+    <string name="contact_not_loaded">Your contacts are still loading. Please check your internet connection, and try again in a moment.</string>
+    <string name="contact_too_many">You can have up to %1$d contacts, so that an SOS reaches all of them quickly. To add someone, delete a contact first.</string>
     <string name="contact_added">Contact added</string>
     <string name="contact_updated">Contact updated</string>
     <string name="contact_deleted">Contact deleted</string>
@@ -374,7 +376,9 @@
     <string name="settings_calls_why">One after another during an SOS, twice at most.</string>
     <string name="settings_calls_refused">Phone calls are not allowed. You can change that under Permissions.</string>
     <string name="settings_shake">Shake to send an SOS</string>
-    <string name="settings_shake_battery">%1$s. Uses some battery, because the phone cannot sleep deeply.</string>
+    <string name="settings_shake_delay">%1$s. While the screen is off, it can take up to %2$d seconds longer.</string>
+    <string name="settings_shake_battery">%1$s. Uses some battery, because this phone cannot sleep deeply then.</string>
+    <string name="settings_shake_off_battery">Off. On this phone, it would use some battery.</string>
     <string name="settings_presses">Power button to send an SOS</string>
     <string name="settings_beep">Beep during the countdown</string>
     <string name="settings_beep_why">Off is safer: a sound could give you away.</string>

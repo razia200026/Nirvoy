@@ -47,6 +47,7 @@ import com.example.safetyapp.helper.PhoneMaker;
 import com.example.safetyapp.sos.Notifications;
 import com.example.safetyapp.sos.SosService;
 import com.example.safetyapp.sos.SosStore;
+import com.example.safetyapp.sos.TriggerSensorsTest;
 import com.example.safetyapp.ui.ContactsFragment;
 import com.example.safetyapp.ui.CountryFragment;
 import com.example.safetyapp.ui.HomeFragment;
@@ -197,6 +198,7 @@ public class ScreensTest {
 
     @Test
     public void aContactCanBeChosenOrTypedIn() {
+        store.setContacts(new ArrayList<>());
         View screen = open(new ContactsFragment());
         screen.findViewById(R.id.btn_contact_add).performClick();
         ListView ways = ((AlertDialog) ShadowDialog.getLatestDialog()).getListView();
@@ -256,7 +258,21 @@ public class ScreensTest {
         choices.getListView().performItemClick(null, 0, 0);
         shadowOf(Looper.getMainLooper()).idle();
         assertEquals(0, settings.getInt(SosService.SETTING_SHAKES, -1));
-        assertEquals("Off", valueOf(screen, R.id.row_shakes));
+        assertTrue(valueOf(screen, R.id.row_shakes).startsWith("Off"));
+    }
+
+    @Test
+    public void shakingTellsWhatItCostsOnThisPhone() {
+        assertTrue(aboutShakes(3).endsWith("because this phone cannot sleep deeply then."));
+        assertEquals("Off. On this phone, it would use some battery.", aboutShakes(0));
+        TriggerSensorsTest.addWaking(app, 3000);
+        assertEquals("4 shakes. While the screen is off, it can take up to 3 seconds longer.", aboutShakes(4));
+        assertEquals("Off", aboutShakes(0));
+    }
+
+    private String aboutShakes(int shakes) {
+        settings.edit().putInt(SosService.SETTING_SHAKES, shakes).commit();
+        return valueOf(open(new SettingsFragment()), R.id.row_shakes);
     }
 
     // --- Voice SOS ---
@@ -557,6 +573,42 @@ public class ScreensTest {
         settings.edit().putInt(SosService.SETTING_PRESSES, 5).commit();
         assertTrue(textOf(open(new HomeFragment()), R.id.tv_sos_hint)
                 .endsWith("Also works: shake 4× or press power 5×"));
+    }
+
+    @Test
+    public void noNewContactBeforeTheListHasArrived() {
+        store.clear();
+        store.setUser("user-2");
+        View screen = open(new ContactsFragment());
+        screen.findViewById(R.id.btn_contact_add).performClick();
+        AlertDialog notYet = (AlertDialog) ShadowDialog.getLatestDialog();
+        assertTrue(textOf(notYet.getWindow().getDecorView(), android.R.id.message).startsWith("Your contacts are still loading"));
+        notYet.dismiss();
+        store.setContacts(new ArrayList<>());
+        screen.findViewById(R.id.btn_contact_add).performClick();
+        assertNotNull("an empty list is fine", ((AlertDialog) ShadowDialog.getLatestDialog()).getListView());
+    }
+
+    @Test
+    public void thereCanBeTenContacts() {
+        List<Contact> contacts = new ArrayList<>();
+        for (int i = 0; i < 9; i++) contacts.add(new Contact("Person " + i, "+880171111111" + i));
+        store.setContacts(contacts);
+        View screen = open(new ContactsFragment());
+        screen.findViewById(R.id.btn_contact_add).performClick();
+        assertNotNull("asks where from", ((AlertDialog) ShadowDialog.getLatestDialog()).getListView());
+        contacts.add(new Contact("Person 9", "+8801711111119"));
+        store.setContacts(contacts);
+        screen.findViewById(R.id.btn_contact_add).performClick();
+        AlertDialog no = (AlertDialog) ShadowDialog.getLatestDialog();
+        assertTrue(textOf(no.getWindow().getDecorView(), android.R.id.message).startsWith("You can have up to 10 contacts"));
+    }
+
+    @Test
+    public void textsCannotBeTooLongForTheServer() {
+        TextView details = open(new ProfileFragment()).findViewById(R.id.et_conditions);
+        details.setText(new String(new char[5000]).replace('\0', 'x'));
+        assertEquals(1000, details.getText().length());
     }
 
     @Test

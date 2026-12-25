@@ -16,7 +16,10 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.hardware.Sensor;
+import android.hardware.SensorManager;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.telecom.TelecomManager;
 import android.telephony.SmsManager;
 import android.telephony.TelephonyManager;
@@ -48,6 +51,8 @@ import org.robolectric.android.controller.ServiceController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowChoreographer;
 import org.robolectric.shadows.ShadowDialog;
+import org.robolectric.shadows.ShadowPowerManager;
+import org.robolectric.shadows.ShadowSensor;
 import org.robolectric.shadows.ShadowSmsManager;
 import org.robolectric.shadows.ShadowSubscriptionManager;
 import org.robolectric.shadows.ShadowTelecomManager;
@@ -83,6 +88,7 @@ public class SosServiceTest {
         store.setMessage("Save me");
         store.setContacts(Collections.singletonList(new Contact("Ma", "+8801711111111")));
         smsManager().reset();
+        SmsGateway.limit = new SmsLimit();
         ShadowChoreographer.setPaused(true); // Animations must not make the clock run faster.
         ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
     }
@@ -148,6 +154,29 @@ public class SosServiceTest {
                 .putInt(SosService.SETTING_SHAKES, 0).putInt(SosService.SETTING_PRESSES, 0).commit();
         deliver("refresh");
         assertTrue(shadowOf(service.get()).isStoppedBySelf());
+    }
+
+    @Test
+    public void thePhoneMaySleepUntilAnSosStarts() {
+        TriggerSensorsTest.addWaking(app, 3000);
+        deliver("refresh");
+        assertFalse(ShadowPowerManager.getLatestWakeLock().isHeld());
+        trigger();
+        assertTrue(ShadowPowerManager.getLatestWakeLock().isHeld());
+        deliver("cancel");
+        assertFalse(ShadowPowerManager.getLatestWakeLock().isHeld());
+    }
+
+    @Test
+    public void onOtherPhonesShakingKeepsThePhoneAwake() {
+        shadowOf(app.getSystemService(SensorManager.class))
+                .addSensor(ShadowSensor.newInstance(Sensor.TYPE_ACCELEROMETER));
+        deliver("refresh");
+        assertTrue(ShadowPowerManager.getLatestWakeLock().isHeld());
+        app.getSharedPreferences(SosService.SETTINGS, Context.MODE_PRIVATE).edit()
+                .putInt(SosService.SETTING_SHAKES, 0).commit();
+        deliver("refresh");
+        assertFalse(ShadowPowerManager.getLatestWakeLock().isHeld());
     }
 
     @Test
@@ -398,6 +427,51 @@ public class SosServiceTest {
         ShadowSmsManager.TextMultipartParams sms = smsManager().getLastSentMultipartTextMessageParams();
         assertEquals("+8801711111111", sms.getDestinationAddress());
         assertEquals("Anika is safe now. The SOS is over.", sms.getParts().get(0));
+    }
+
+    @Test
+    public void theAllClearWaitsForAndroidsLimit() {
+        endWithRoomForOne();
+        assertEquals("+8801711111111", smsManager().getLastSentMultipartTextMessageParams().getDestinationAddress());
+        smsManager().reset();
+        wait((int) SmsLimit.PERIOD_MS - 1000);
+        assertNull(smsManager().getLastSentMultipartTextMessageParams());
+        assertTrue("the phone must not fall asleep over it", ShadowPowerManager.getLatestWakeLock().isHeld());
+        wait(2000);
+        ShadowSmsManager.TextMultipartParams sms = smsManager().getLastSentMultipartTextMessageParams();
+        assertEquals("+8801722222222", sms.getDestinationAddress());
+        assertEquals("Anika is safe now. The SOS is over.", sms.getParts().get(0));
+    }
+
+    @Test
+    public void theAllClearIsNotSentOnceAnotherSosIsRunning() {
+        endWithRoomForOne();
+        SmsGateway.limit = new SmsLimit(); // So that the new alert goes out at once, long before the rest
+        trigger();
+        deliver("send_now");
+        assertEquals(Phase.ACTIVE, state().phase);
+        assertTrue(smsManager().getLastSentMultipartTextMessageParams().getParts().get(0).startsWith("EMERGENCY"));
+        for (int token = 3; token <= 4; token++) service.get().onSmsSent(token);
+        for (int second = 0; second < 70; second++) {
+            smsManager().reset();
+            wait(1000);
+            ShadowSmsManager.TextMultipartParams sms = smsManager().getLastSentMultipartTextMessageParams();
+            if (sms != null) assertFalse(sms.getParts().get(0), sms.getParts().get(0).contains("safe"));
+        }
+    }
+
+    /** Two people were alerted, and Android lets only one more SMS through for now. */
+    private void endWithRoomForOne() {
+        store.setContacts(List.of(new Contact("Ma", "+8801711111111"), new Contact("Baba", "+8801722222222")));
+        trigger();
+        wait(10_500);
+        SmsManager both = app.getSystemService(SmsManager.class).createForSubscriptionId(SIM);
+        assertNotNull(shadowOf(both).getLastSentMultipartTextMessageParams());
+        for (int token = 1; token <= 2; token++) service.get().onSmsSent(token);
+        SmsGateway.limit = new SmsLimit();
+        SmsGateway.limit.add(SmsLimit.MAX - 1, SystemClock.elapsedRealtime());
+        smsManager().reset();
+        deliver("stop_safe");
     }
 
     @Test

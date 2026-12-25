@@ -1,4 +1,8 @@
 {
+  // Everything a user can store has a limit, so that nobody can fill the database. The app itself allows at most a
+  // third of each text, see res/values/integers.xml, because a letter in Bangla takes three bytes. Versions before
+  // 3.2 do not know the IDs of contacts and the places of live pages. For them, both are only required from
+  // 1 February 2027 on (1801440000000).
   "rules": {
     ".read": false,
     ".write": false,
@@ -6,7 +10,36 @@
     "Users": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid"
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "!newData.exists() || newData.hasChildren()",
+
+        "name": { ".validate": "newData.isString() && newData.val().length <= 300" },
+        "email": { ".validate": "newData.isString() && newData.val().length <= 320" },
+        "mobile": { ".validate": "newData.isString() && newData.val().length <= 150" },
+        "address": { ".validate": "newData.isString() && newData.val().length <= 3000" },
+        // A photo of 400 x 400 pixels. Even one that is nothing but noise needs only 121000.
+        "photoBase64": { ".validate": "newData.isString() && newData.val().length <= 130000" },
+        "emergency_message_template": { ".validate": "newData.isString() && newData.val().length <= 3000" },
+        "countdown_timer_seconds": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 60" },
+        "medical": {
+          ".validate": "!newData.exists() || newData.hasChildren()",
+          "bloodGroup": { ".validate": "newData.isString() && newData.val().length <= 20" },
+          "allergies": { ".validate": "newData.isString() && newData.val().length <= 3000" },
+          "conditions": { ".validate": "newData.isString() && newData.val().length <= 3000" },
+          "medicines": { ".validate": "newData.isString() && newData.val().length <= 3000" },
+          "$other": { ".validate": false }
+        },
+        "emergencyContacts": {
+          ".validate": "!newData.exists() || newData.hasChildren()",
+          "$id": {
+            // Contacts cannot be counted here. But with these IDs, there can be only 100.
+            ".validate": "newData.hasChildren(['name', 'phone']) && (data.exists() || $id.matches(/^c[0-9][0-9]$/) || now < 1801440000000)",
+            "name": { ".validate": "newData.isString() && newData.val().length <= 300" },
+            "phone": { ".validate": "newData.isString() && newData.val().length <= 150" },
+            "$other": { ".validate": false }
+          }
+        },
+        "$other": { ".validate": false }
       }
     },
 
@@ -19,18 +52,44 @@
         // Anyone holding the link can watch, for 24 hours after sharing started.
         ".read": "data.child('startTime').isNumber() && data.child('startTime').val() > now - 86400000",
 
-        // Only the person sharing can create, update or delete their session.
-        ".write": "auth != null && (data.exists() ? data.child('userId').val() === auth.uid : newData.child('userId').val() === auth.uid)",
-        ".validate": "newData.hasChildren(['userId', 'startTime'])",
+        // Only the person sharing can create, update or delete their session. Deleting nothing is fine as well.
+        ".write": "auth != null && (data.exists() ? data.child('userId').val() === auth.uid : (!newData.exists() || newData.child('userId').val() === auth.uid))",
+        // A new session has to be in one of the user's ten places, see LivePages.
+        ".validate": "newData.hasChildren(['userId', 'startTime']) && $shareId.length <= 40 && (data.exists() || (newData.hasChild('place') ? newData.parent().parent().child('LivePages/' + auth.uid + '/' + newData.child('place').val()).val() === $shareId : now < 1801440000000))",
 
-        "userId": {
-          ".validate": "newData.val() === auth.uid"
-        },
-        "startTime": {
-          ".validate": "newData.isNumber()"
-        },
+        "userId": { ".validate": "newData.val() === auth.uid" },
+        "place": { ".validate": "newData.isString() && newData.val().matches(/^p[0-9]$/)" },
+        "startTime": { ".validate": "newData.isNumber()" },
+        "endTime": { ".validate": "newData.isNumber()" },
+        "isActive": { ".validate": "newData.isBoolean()" },
+        "isSos": { ".validate": "newData.isBoolean()" },
+        "isSafe": { ".validate": "newData.isBoolean()" },
+        "name": { ".validate": "newData.isString() && newData.val().length <= 900" },
+        "phone": { ".validate": "newData.isString() && newData.val().length <= 900" },
+        "country": { ".validate": "newData.isString() && newData.val().length <= 10" },
+        "emergencyNumber": { ".validate": "newData.isString() && newData.val().length <= 30" },
         "currentLocation": {
-          ".validate": "newData.child('latitude').isNumber() && newData.child('longitude').isNumber()"
+          ".validate": "newData.child('latitude').isNumber() && newData.child('longitude').isNumber()",
+          "latitude": { ".validate": "newData.isNumber()" },
+          "longitude": { ".validate": "newData.isNumber()" },
+          "accuracy": { ".validate": "newData.isNumber()" },
+          "timestamp": { ".validate": "newData.isNumber()" },
+          "publishedAt": { ".validate": "newData.isNumber()" },
+          "battery": { ".validate": "newData.isNumber()" },
+          "address": { ".validate": "newData.isString() && newData.val().length <= 900" },
+          "$other": { ".validate": false }
+        },
+        "$other": { ".validate": false }
+      }
+    },
+
+    // Which session is in which of the user's ten places, p0 to p9.
+    "LivePages": {
+      "$uid": {
+        "$place": {
+          // Another session can only take a place if the one before it is gone, or goes in the same step.
+          ".write": "auth != null && auth.uid === $uid && $place.matches(/^p[0-9]$/) && (!data.exists() || newData.val() === data.val() || !newData.parent().parent().parent().child('LiveLocations/' + data.val()).exists())",
+          ".validate": "newData.isString() && newData.val().matches(/^[a-zA-Z0-9_-]+$/) && newData.val().length <= 40"
         }
       }
     }

@@ -12,6 +12,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.util.Log;
 
@@ -45,6 +46,7 @@ public class LocationTrackingService extends Service implements LiveLocationSess
     private final Handler handler = new Handler(Looper.getMainLooper());
     private LocationFeed locationFeed;
     private LiveLocationSession livePage;
+    private PowerManager.WakeLock wakeLock;
     private long endsAt;
 
     /** The link of the sharing that is going on, or null. */
@@ -69,6 +71,9 @@ public class LocationTrackingService extends Service implements LiveLocationSess
         super.onCreate();
         createNotificationChannel();
         locationFeed = new LocationFeed(this, this::onFix);
+        wakeLock = getSystemService(PowerManager.class)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SafetyApp::LocationShare");
+        wakeLock.setReferenceCounted(false);
     }
 
     @Override
@@ -92,6 +97,7 @@ public class LocationTrackingService extends Service implements LiveLocationSess
         livePage = new LiveLocationSession(this, shareId, user.getUid(), false, this);
         livePage.open();
         locationFeed.start(INTERVAL_MS);
+        wakeLock.acquire(MAX_DURATION_MS); // Otherwise a position could wait here until the phone wakes up.
         LINK.setValue(LiveLocationSession.urlOf(shareId));
         endsAt = SystemClock.elapsedRealtime() + MAX_DURATION_MS;
         handler.removeCallbacksAndMessages(null);
@@ -100,8 +106,7 @@ public class LocationTrackingService extends Service implements LiveLocationSess
     }
 
     private void onFix(SosLocation fix) {
-        // The timer above stands still while the phone sleeps.
-        if (SystemClock.elapsedRealtime() >= endsAt) stopSelf();
+        if (SystemClock.elapsedRealtime() >= endsAt) stopSelf(); // Should the timer above be late
         else livePage.publish(fix);
     }
 
@@ -123,6 +128,7 @@ public class LocationTrackingService extends Service implements LiveLocationSess
         handler.removeCallbacksAndMessages(null);
         locationFeed.stop();
         if (livePage != null) livePage.close(false);
+        wakeLock.release();
         LINK.setValue(null);
         super.onDestroy();
     }

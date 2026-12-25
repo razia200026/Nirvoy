@@ -11,6 +11,7 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.telephony.SmsManager;
 import android.telephony.SmsMessage;
 import android.telephony.SubscriptionManager;
@@ -18,6 +19,7 @@ import android.telephony.TelephonyManager;
 import android.text.TextUtils;
 import android.util.Log;
 
+import androidx.annotation.VisibleForTesting;
 import androidx.core.content.ContextCompat;
 
 import java.util.ArrayList;
@@ -43,6 +45,10 @@ public final class SmsGateway {
 
     private static final String TAG = "SmsGateway";
     private static final String EXTRA_TOKEN = "token";
+
+    /** Android counts the messages of the whole app, so all gateways share it. */
+    @VisibleForTesting
+    static SmsLimit limit = new SmsLimit();
 
     private static int lastRequestCode;
 
@@ -93,6 +99,16 @@ public final class SmsGateway {
                 == PackageManager.PERMISSION_GRANTED;
     }
 
+    /** How long Android wants this message to wait, because the app has sent many already. 0 if it can go now. */
+    static long waitMs(String text) {
+        try {
+            return limit.waitFor(SmsMessage.calculateLength(text, false)[0], SystemClock.elapsedRealtime());
+        } catch (RuntimeException e) { // Never a reason to hold back an SOS.
+            Log.e(TAG, "Android could not measure a message", e);
+            return 0;
+        }
+    }
+
     public void send(int token, String phone, String text) {
         if (!isAllowed(context)) {
             handler.post(() -> listener.onSmsFailed(token, true));
@@ -110,6 +126,7 @@ public final class SmsGateway {
                 sent.add(report(sentAction, token));
                 delivered.add(report(deliveredAction, token));
             }
+            limit.add(texts.size(), SystemClock.elapsedRealtime());
             manager.sendMultipartTextMessage(phone, null, texts, sent, delivered);
         } catch (RuntimeException e) { // No SIM, no telephony, or a number that is not one.
             Log.e(TAG, "SMS " + token + " could not be handed to Android", e);

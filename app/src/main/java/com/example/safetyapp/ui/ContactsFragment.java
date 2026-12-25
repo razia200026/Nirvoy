@@ -27,14 +27,19 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputLayout;
 import com.google.firebase.database.DatabaseReference;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * The emergency contacts. Changes are written to the user's account. The list itself shows the
  * phone's own copy, which BaseActivity keeps up to date, so it also works without internet.
  */
 public class ContactsFragment extends SmsFragment implements ContactsAdapter.Actions {
+
+    /** Android sends 30 SMS a minute, and an SOS in Bangla needs three for each contact. */
+    static final int MAX_CONTACTS = 10;
 
     private final ActivityResultLauncher<Intent> picker = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(), result -> {
@@ -63,6 +68,17 @@ public class ContactsFragment extends SmsFragment implements ContactsAdapter.Act
     }
 
     private void askHowToAdd() {
+        SosStore store = SosStore.get(requireContext());
+        // A new contact would get the ID of one that this phone does not know yet, and replace it.
+        String problem = !store.knowsContacts() ? getString(R.string.contact_not_loaded)
+                : store.contacts().size() >= MAX_CONTACTS ? getString(R.string.contact_too_many, MAX_CONTACTS) : null;
+        if (problem != null) {
+            new MaterialAlertDialogBuilder(requireContext())
+                    .setMessage(problem)
+                    .setPositiveButton(R.string.ok, null)
+                    .show();
+            return;
+        }
         ChoiceDialog.show(requireContext(), R.string.contact_add,
                 new int[]{R.drawable.icon_people, R.drawable.icon_dialpad},
                 new int[]{R.string.contact_from_phone, R.string.contact_type_in}, which -> {
@@ -138,12 +154,32 @@ public class ContactsFragment extends SmsFragment implements ContactsAdapter.Act
     }
 
     private void save(@Nullable Contact existing, @Nullable String name, String phone) {
-        Contact contact = new Contact(name == null || name.trim().isEmpty() ? phone : name.trim(), phone);
-        DatabaseReference ref = existing == null ? account().push() : account().child(existing.getId());
+        String shown = name == null || name.trim().isEmpty() ? phone : name.trim();
+        int longest = getResources().getInteger(R.integer.max_name);
+        Contact contact = new Contact(shown.length() > longest ? shown.substring(0, longest) : shown, phone);
+        String id = existing == null ? newId(SosStore.get(requireContext()).contacts()) : existing.getId();
         // Without internet the change is kept, and sent later. So only a refusal is worth a message.
-        ref.setValue(contact).addOnFailureListener(this::showNotSaved);
+        account().child(id).setValue(contact).addOnFailureListener(this::showNotSaved);
         Toast.makeText(requireContext(), existing == null ? R.string.contact_added : R.string.contact_updated,
                 Toast.LENGTH_SHORT).show();
+    }
+
+    /**
+     * The server only accepts c00 to c99, so that nobody can fill it with contacts. Everyone is alerted and called
+     * in the order of these IDs. So a new contact comes last, also after those with the IDs of earlier versions.
+     */
+    static String newId(List<Contact> contacts) {
+        List<String> taken = new ArrayList<>();
+        for (Contact contact : contacts) taken.add(contact.getId());
+        int next = 0;
+        for (int i = 0; i <= 99; i++) if (taken.contains(idOf(i))) next = i + 1;
+        if (next > 99) next = 0;
+        while (taken.contains(idOf(next))) next++;
+        return idOf(next);
+    }
+
+    private static String idOf(int number) {
+        return String.format(Locale.US, "c%02d", number);
     }
 
     @Override

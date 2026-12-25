@@ -34,10 +34,14 @@ public final class SosStore {
     private static final String ACTIVE_SOS = "active_sos";
     private static final String ACTIVE_SOS_SEEN = "active_sos_seen";
     private static final String ACTIVE_SHARE_ID = "active_share_id";
+    private static final String LIVE_PAGE = "live_page_";
+    private static final String NEXT_LIVE_PLACE = "next_live_place";
 
     /** An SOS interrupted longer ago than this is over, for example after the battery ran out. */
     private static final long MAX_INTERRUPTION_MS = 30 * 60_000;
     private static final long SEEN_INTERVAL_MS = 60_000;
+    /** So many live pages can a user have on the server, see database.rules.json. */
+    static final int LIVE_PLACES = 10;
 
     private static SosStore instance;
 
@@ -123,6 +127,11 @@ public final class SosStore {
             Log.e(TAG, "Stored contacts are unreadable", e);
             return new ArrayList<>();
         }
+    }
+
+    /** False after a login, until the contacts of this account have arrived from the server. */
+    public boolean knowsContacts() {
+        return prefs.contains(CONTACTS);
     }
 
     public void setContacts(List<Contact> contacts) {
@@ -231,6 +240,23 @@ public final class SosStore {
 
     void setActiveShareId(String shareId) {
         prefs.edit().putString(ACTIVE_SHARE_ID, shareId).apply();
+    }
+
+    /** The place on the server that this live page has already, or else the one used the longest time ago. */
+    int livePlaceFor(String shareId) {
+        for (int place = 0; place < LIVE_PLACES; place++) if (shareId.equals(livePageIn(place))) return place;
+        return prefs.getInt(NEXT_LIVE_PLACE, 0);
+    }
+
+    /** Null if this phone has not put a page there. */
+    @Nullable
+    String livePageIn(int place) {
+        return prefs.getString(LIVE_PAGE + place, null);
+    }
+
+    void setLivePage(int place, String shareId) {
+        prefs.edit().putString(LIVE_PAGE + place, shareId)
+                .putInt(NEXT_LIVE_PLACE, (place + 1) % LIVE_PLACES).apply();
     }
 
     private static JSONArray toJson(List<Contact> contacts) throws JSONException {

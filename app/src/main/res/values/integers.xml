@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- How long the texts of a user can be. The server does not accept much more, see database.rules.json. -->
+<resources>
+    <integer name="max_name">100</integer>
+    <integer name="max_phone">40</integer>
+    <integer name="max_text">1000</integer>
+</resources>

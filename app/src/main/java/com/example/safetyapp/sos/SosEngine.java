@@ -33,6 +33,9 @@ public final class SosEngine {
         /** Answer with onSmsSent or onSmsFailed. */
         void sendSms(int token, String phone, String text);
 
+        /** How long Android wants this message to wait, because many were sent already. 0 if it can go now. */
+        long smsWaitMs(String text);
+
         boolean hasMobileService();
 
         /** 0 to 100, or -1 if unknown. */
@@ -169,6 +172,7 @@ public final class SosEngine {
     private final Map<Integer, Outgoing> outgoing = new HashMap<>();
     private final Runnable tick = this::onTick;
     private final Runnable graceOver = this::onGraceOver;
+    private final Runnable roomAgain = this::onRoomAgain;
     private final CallChain calls;
 
     private Phase phase = Phase.IDLE;
@@ -186,6 +190,7 @@ public final class SosEngine {
     private long activatedAt;
     private long livePositionAt;
     private int lastToken;
+    private boolean isWaitingForRoom;
 
     public SosEngine(Host host, Texts texts) {
         this.host = host;
@@ -314,7 +319,7 @@ public final class SosEngine {
             r.sentLocationAt = host.now();
             if (!message.isAlert) r.locationUpdates++;
         }
-        pump(r);
+        pumpAll();
         publish();
     }
 
@@ -438,6 +443,8 @@ public final class SosEngine {
     private void end() {
         host.unschedule(tick);
         host.unschedule(graceOver);
+        host.unschedule(roomAgain);
+        isWaitingForRoom = false;
         calls.reset();
         for (Recipient r : recipients) clearTimer(r);
         recipients.clear();
@@ -451,8 +458,16 @@ public final class SosEngine {
         publish();
     }
 
+    private void onRoomAgain() {
+        isWaitingForRoom = false;
+        pumpAll();
+        publish();
+    }
+
+    /** Those without an alert come first, in case there is not enough room for all. */
     private void pumpAll() {
-        for (Recipient r : recipients) pump(r);
+        for (Recipient r : recipients) if (!r.alerted) pump(r);
+        for (Recipient r : recipients) if (r.alerted) pump(r);
     }
 
     /** Sends whatever this person should have next, if anything. */
@@ -497,6 +512,13 @@ public final class SosEngine {
     }
 
     private void send(Recipient r, String text, Outgoing message) {
+        if (isWaitingForRoom) return;
+        long wait = host.smsWaitMs(text);
+        if (wait > 0) { // Then nobody else may take the room that this message is waiting for.
+            isWaitingForRoom = true;
+            host.schedule(roomAgain, wait);
+            return;
+        }
         outgoing.put(message.token, message);
         r.inFlight = message;
         setTimer(r, SEND_TIMEOUT_MS, () -> onSmsFailed(message.token, false));
@@ -512,7 +534,7 @@ public final class SosEngine {
             setTimer(r, SERVICE_CHECK_MS, () -> retry(r));
             return;
         }
-        pump(r);
+        pumpAll();
         publish();
     }
 

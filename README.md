@@ -6,7 +6,7 @@
 
 [![Android](https://img.shields.io/badge/Platform-Android-green.svg)](https://www.android.com/)
 [![API](https://img.shields.io/badge/API-24%2B-brightgreen.svg?style=flat)](https://android-arsenal.com/api?level=24)
-[![Version](https://img.shields.io/badge/Version-3.1.2-blue.svg)](https://github.com/razia200026/Nirvoy/releases)
+[![Version](https://img.shields.io/badge/Version-3.2.0-blue.svg)](https://github.com/razia200026/Nirvoy/releases)
 [![License](https://img.shields.io/badge/License-Educational-orange.svg)](LICENSE)
 
 </div>
@@ -76,7 +76,10 @@ Nirvoy addresses these challenges through:
 - **Triple shake pattern** (3 shakes, at most 3 seconds apart)
 - **Configurable shake count** (1 to 5, or off)
 - **Foreground service** for 24/7 monitoring
-- **Battery optimized** accelerometer sampling
+- **The phone can sleep meanwhile** if it has a motion sensor that wakes it. A shake is then noticed up to
+  3 seconds later while the screen is off
+- **Off until the user turns it on** on phones without such a sensor, because they have to stay awake all day.
+  The home screen always shows which gestures work
 
 #### 🔘 Power Button Trigger
 - **Triple press detection** (3 presses, at most 1 second apart)
@@ -104,7 +107,7 @@ Nirvoy addresses these challenges through:
 ### 3. Reaching People
 
 #### 📱 SMS
-- **To all emergency contacts**, in the language of the app
+- **To all emergency contacts** (up to ten), in the language of the app
 - **Your own message**, with a preview of the exact SMS
 - **Google Maps link** with accuracy and time, the battery level, and the emergency number
 - **More SMS follow** with the live link, the address, and new positions if there is no internet
@@ -233,7 +236,10 @@ Every trigger calls `SosService.trigger()`. From there on there is only one path
 3. **Live link and address** in a second SMS, as soon as they are known. If there was no position yet, it
    follows here as well.
 4. **Calls** to one contact after the other, 15 seconds after the first SMS. The user can stop them.
-5. **Retries** for every contact separately until the SMS is sent.
+5. **Retries** for every contact separately until the SMS is sent. Android allows an app 30 SMS a minute, and a
+   long one counts as several. Before that is used up, Nirvoy waits a little, and alerts those first who have not
+   heard anything yet. Otherwise, Android would hold the SMS back and ask the user. The message that the user is
+   safe waits in the same way, and is never sent once a new SOS is running.
 6. **No internet?** Contacts get a new position by SMS when the user has moved more than 300 m,
    at most every 5 minutes.
 7. **"I'm safe, stop the SOS"** ends it, and tells everyone who got the alert.
@@ -262,6 +268,13 @@ SosService.trigger(context, SosTrigger.SHAKE); // or BUTTON, POWER_BUTTON, VOICE
 - **Threshold:** 2.7 g
 - **Required shakes:** 3 (default, configurable, can be turned off)
 - **Between shakes:** at least 0.5 and at most 3 seconds
+- **Sensor** (`sos/ShakeSensor.java`): the accelerometer that wakes the phone, if there is one and it can hold
+  3 seconds of movements. The phone sleeps, and gets them all at once every 3 seconds. While the screen is on,
+  they arrive immediately.
+- **Other phones:** the usual accelerometer goes quiet when the phone sleeps, so a wake lock keeps it awake. That
+  uses battery, and Google Play counts it against the app. There, shaking is off at the start. It stayed on for
+  everyone who used the app before version 3.2.
+- **If a phone promises too much:** when no movement arrives for 20 seconds, the app changes to the usual sensor.
 
 ### 3. Power Button
 
@@ -431,6 +444,7 @@ Nirvoy/
 │   │   │   ├── SosActivity.java             # Countdown and status screen
 │   │   │   ├── SosMessage.java              # The texts of the SMS
 │   │   │   ├── SosStore.java, SosSync.java  # Data on the phone, copied from Firebase
+│   │   │   ├── TriggerSensors.java, ShakeSensor.java # Shakes and the power button
 │   │   │   ├── SmsGateway.java, PhoneCalls.java # SMS with their results, and calls
 │   │   │   ├── LiveLocationSession.java     # Live page on the web
 │   │   │   ├── Readiness.java               # Would an SOS work right now?
@@ -540,15 +554,20 @@ firebase-root/
 │       │   ├── bloodGroup: "O+"
 │       │   └── allergies, conditions, medicines
 │       ├── emergencyContacts/
-│       │   └── {contactId}/
+│       │   └── {contactId}/              # c00 to c99, in the order in which they are alerted
 │       │       ├── name: "John Doe"
 │       │       └── phone: "+8801811111111"
 │       ├── emergency_message_template: "I need help!"
 │       └── countdown_timer_seconds: 10
 │
+├── LivePages/
+│   └── {userId}/
+│       └── p0 to p9: "{shareId}"         # Each user has ten places for live pages
+│
 └── LiveLocations/
     └── {shareId}/                    # 128 random bits, so a link cannot be guessed
         ├── userId: "user123"
+        ├── place: "p0"               # Where the user's LivePages point to this session
         ├── name, phone               # Shown on the live page
         ├── isSos: true               # false when shared by hand
         ├── country: "BD"             # Where the user is, and its emergency number
@@ -591,6 +610,14 @@ See [`database.rules.json`](database.rules.json):
 - Users can only read and write their own data.
 - Nobody can list live sessions. A session can be watched by anyone with its link, for 24 hours.
 - Only the person sharing can create, change or delete a session.
+- Everything has a limit, so that nobody can fill the database: ten live pages and 100 contacts for each user, a
+  length for every text, and no unknown fields. The rules cannot count, so contacts have fixed IDs, and a new live
+  page takes one of ten places and deletes the page that was there, all in one step.
+- **Versions before 3.2** do not know these IDs and places. They work as before until 31 January 2027. After that,
+  they can no longer add contacts or open live pages. Their SOS by SMS goes on working.
+
+Deploy the rules before you release an app or a web page that needs them:
+`firebase deploy --only database --dry-run` checks them, and the same without `--dry-run` turns them on.
 
 ---
 
@@ -649,7 +676,8 @@ and 1.2 seconds for a cold start.
 
 #### Shake Detection Not Working
 - ✅ Check if service is running (notification visible)
-- ✅ Check in Settings that "Shake to send an SOS" is not Off
+- ✅ Check in Settings that "Shake to send an SOS" is not Off. On some phones it is off at the start
+- ✅ With the screen off, wait a few seconds: some phones notice a shake up to 3 seconds later
 - ✅ Shake device more vigorously
 
 #### App Killed in Background
@@ -674,7 +702,7 @@ We welcome contributions! Please:
 
 - **Email:** shraboni.diit@gmail.com
 - **Project Type:** Educational/Research
-- **Version:** 3.1.2
+- **Version:** 3.2.0
 - **Last Updated:** December 2026
 
 ---
@@ -724,7 +752,7 @@ services (911, 112, etc.) when in immediate danger.
 
 ---
 
-**Version 3.1.2** | **Last Updated: December 2026**
+**Version 3.2.0** | **Last Updated: December 2026**
 
 Made with ❤️ for a safer world
 

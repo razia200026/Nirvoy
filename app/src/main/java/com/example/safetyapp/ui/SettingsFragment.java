@@ -32,6 +32,7 @@ import com.example.safetyapp.helper.PhoneMaker;
 import com.example.safetyapp.helper.Share;
 import com.example.safetyapp.sos.PhoneCalls;
 import com.example.safetyapp.sos.Readiness;
+import com.example.safetyapp.sos.ShakeSensor;
 import com.example.safetyapp.sos.SosPin;
 import com.example.safetyapp.sos.SosService;
 import com.example.safetyapp.sos.SosState;
@@ -106,14 +107,13 @@ public class SettingsFragment extends Fragment {
         row(R.id.row_pin, R.drawable.icon_pin, R.string.settings_pin, getString(SosPin.isSet(context)
                 ? R.string.settings_pin_on : R.string.settings_pin_off), v -> changePin());
 
-        int shakes = settings.getInt(SosService.SETTING_SHAKES, SosService.DEFAULT_COUNT);
-        row(R.id.row_shakes, R.drawable.icon_shake, R.string.settings_shake, shakes == 0 ? getString(R.string.off)
-                        : getString(R.string.settings_shake_battery, count(R.plurals.shakes, shakes)),
-                v -> chooseCount(R.string.settings_shake, SHAKES, R.plurals.shakes, SosService.SETTING_SHAKES));
-        int presses = settings.getInt(SosService.SETTING_PRESSES, SosService.DEFAULT_COUNT);
+        int shakes = SosService.shakes(context);
+        row(R.id.row_shakes, R.drawable.icon_shake, R.string.settings_shake, aboutShakes(shakes),
+                v -> chooseCount(R.string.settings_shake, SHAKES, shakes, R.plurals.shakes, SosService.SETTING_SHAKES));
+        int presses = SosService.presses(context);
         row(R.id.row_presses, R.drawable.icon_power, R.string.settings_presses,
                 presses == 0 ? getString(R.string.off) : count(R.plurals.presses, presses),
-                v -> chooseCount(R.string.settings_presses, PRESSES, R.plurals.presses, SosService.SETTING_PRESSES));
+                v -> chooseCount(R.string.settings_presses, PRESSES, presses, R.plurals.presses, SosService.SETTING_PRESSES));
         row(R.id.row_permissions, R.drawable.icon_ready, R.string.settings_permissions, getString(
                         Readiness.of(context).isAboutPermissions() ? R.string.settings_permissions_missing : R.string.setup_ready),
                 v -> Screen.SETUP.open(context));
@@ -128,6 +128,15 @@ public class SettingsFragment extends Fragment {
 
         showAppSettings(context);
         showAccount(context);
+    }
+
+    /** What shaking costs depends on the phone. */
+    private String aboutShakes(int shakes) {
+        boolean isCheap = ShakeSensor.letsPhoneSleep(requireContext());
+        if (shakes == 0) return getString(isCheap ? R.string.off : R.string.settings_shake_off_battery);
+        String times = count(R.plurals.shakes, shakes);
+        return isCheap ? getString(R.string.settings_shake_delay, times, ShakeSensor.DELAY_SECONDS)
+                : getString(R.string.settings_shake_battery, times);
     }
 
     private String voiceStatus(Context context) {
@@ -184,12 +193,12 @@ public class SettingsFragment extends Fragment {
         row.setOnClickListener(onClick);
     }
 
-    private void chooseCount(int title, int[] counts, int plural, String key) {
+    private void chooseCount(int title, int[] counts, int current, int plural, String key) {
         String[] texts = new String[counts.length];
         for (int i = 0; i < counts.length; i++) {
             texts[i] = counts[i] == 0 ? getString(R.string.off) : count(plural, counts[i]);
         }
-        choose(title, texts, indexOf(counts, settings.getInt(key, SosService.DEFAULT_COUNT)), chosen -> {
+        choose(title, texts, indexOf(counts, current), chosen -> {
             settings.edit().putInt(key, counts[chosen]).apply();
             SosService.refresh(requireContext());
         });

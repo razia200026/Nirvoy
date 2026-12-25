@@ -30,7 +30,8 @@
                 android:layout_height="wrap_content"
                 android:importantForAutofill="no"
                 android:minLines="2"
-                android:inputType="textCapSentences|textMultiLine" />
+                android:inputType="textCapSentences|textMultiLine"
+                android:maxLength="@integer/max_text" />
         </com.google.android.material.textfield.TextInputLayout>
 
         <TextView

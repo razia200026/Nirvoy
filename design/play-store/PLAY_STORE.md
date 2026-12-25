@@ -12,7 +12,7 @@ Everything to paste into the Play Console, in the order in which it asks. The ru
 - [x] The web pages are online: `/privacy`, `/delete-account` and the live page `/track`.
 - [ ] Test the release build on a real phone: SMS, calls, Google login, SOS with the app closed, restart of the phone.
 - [ ] `com.nirvoy.app` is the name of the app for good after the first upload.
-- [ ] Decide about shaking (see "Battery" below).
+- [x] Shaking no longer keeps every phone awake (see "Battery" below).
 
 A personal developer account from after 13 November 2023 first needs a closed test: at least 12 testers for 14 days in a row.
 
@@ -25,9 +25,16 @@ A personal developer account from after 13 November 2023 first needs a closed te
 
 ### Battery
 
-Since March 2026, Google Play may show an app less often, and warn about it on its page, when it keeps the phone awake for two hours or more within a day, in more than 5 % of its sessions. Shaking needs exactly that, all day, and it is on for everybody. The power button and Voice SOS do not count: the button needs nothing, and while the microphone is recording, Android itself keeps the phone awake, which Google leaves out.
+Since March 2026, Google Play may show an app less often, and warn about it on its page, when it keeps the phone awake for two hours or more within a day, in more than 5 % of its sessions. Up to version 3.1, shaking needed exactly that, all day, on every phone.
 
-A way out, not built yet: many phones have a motion sensor that wakes the phone by itself. There, Nirvoy would no longer have to keep it awake. On all other phones, shaking would be off at the start, and people could turn it on. More about the rule in [Android's documentation](https://developer.android.com/topic/performance/vitals/excessive-wakelock).
+Since version 3.2, it depends on the phone:
+
+- **Phones with a motion sensor that wakes them:** shaking is on, and the phone can sleep. This should no longer count.
+- **All other phones:** shaking is off until the user turns it on, and the settings say that it uses battery. Only for people who turn it on (and for those who used the app before 3.2) does the app keep the phone awake.
+
+The power button and Voice SOS do not count: the button needs nothing, and while the microphone is recording, Android itself keeps the phone awake, which Google leaves out.
+
+After the release, look at Play Console › Quality › Android vitals › "Excessive partial wake locks". If the number is above 5 % there, too many people have turned shaking on, on phones without such a sensor. More about the rule in [Android's documentation](https://developer.android.com/topic/performance/vitals/excessive-wakelock).
 
 ## 2. Store listing
 
@@ -53,7 +60,7 @@ One touch sends an SOS with your location to the people you trust, by SMS.
 Nirvoy is an app for personal safety. In an emergency, one touch sends an SOS by SMS to your emergency contacts, with your location.
 
 When you need help
-• Press the SOS button, shake the phone, or press the power button several times. The last two also work while the screen is off.
+• Press the SOS button, shake the phone, or press the power button several times. The last two also work while the screen is off. On some phones, you first turn on shaking in the settings.
 • A countdown gives you time to cancel. If you hold the button, the SOS goes out right away.
 • Your contacts get an SMS with your name, your message, a map link and your battery level. Your address follows.
 • Your phone calls them one after the other. A ringing phone is harder to miss than an SMS.
@@ -117,7 +124,7 @@ The first version on Google Play. Please set up your contacts and send them a te
 নির্ভয় ব্যক্তিগত নিরাপত্তার একটি অ্যাপ। জরুরি মুহূর্তে এক ছোঁয়ায় আপনার জরুরি কন্টাক্টদের কাছে এসএমএসে SOS চলে যায়, সঙ্গে আপনার লোকেশন।
 
 যখন সাহায্য দরকার
-• SOS বাটনে চাপ দিন, ফোন ঝাঁকান, অথবা পাওয়ার বাটন কয়েকবার চাপুন। শেষ দুটি স্ক্রিন বন্ধ থাকলেও কাজ করে।
+• SOS বাটনে চাপ দিন, ফোন ঝাঁকান, অথবা পাওয়ার বাটন কয়েকবার চাপুন। শেষ দুটি স্ক্রিন বন্ধ থাকলেও কাজ করে। কিছু ফোনে আগে সেটিংসে ঝাঁকুনি চালু করতে হয়।
 • কাউন্টডাউন চলার সময় বাতিল করতে পারেন। বাটন চেপে ধরে রাখলে SOS সঙ্গে সঙ্গে চলে যায়।
 • কন্টাক্টরা এসএমএসে আপনার নাম, বার্তা, ম্যাপের লিংক ও ব্যাটারির চার্জ পান। এরপর যায় আপনার ঠিকানা।
 • আপনার ফোন একে একে তাঁদের কল করে। এসএমএস চোখ এড়াতে পারে, কিন্তু ফোন বাজলে খেয়াল হয়।
@@ -196,7 +203,7 @@ None of it is only processed for a moment ("ephemerally"). Not collected: videos
 
 ## 4. Permissions that Google checks by hand
 
-Each of these needs a video, on YouTube (unlisted is enough) or as an MP4 link. Two are enough:
+Each of these needs a video, on YouTube (unlisted is enough) or as an MP4 link. Two are enough. Shaking has to be on for both, see Settings › "Shake to send an SOS":
 
 - **Video A, about a minute, for everything except background location.** Home screen with "SOS is ready" › tap SOS › countdown › SMS going out › the contact's phone with the SMS and the live map › a call comes in › "I'm safe, stop the SOS". Then: lock the phone, shake it, and the countdown appears over the lock screen. Then: Share location, with its notification and Stop. Then: Record video, with its notification. Then: Settings › Voice SOS › turn it on › leave the app, call "Help me! Help me!", and the countdown appears.
 - **Video B, at most 30 seconds, for background location.** Settings › Permissions › "Location all the time" › the app's own explanation › Android's question › "Allow all the time". Then close the app, shake the phone, and show that the SMS contains the location.

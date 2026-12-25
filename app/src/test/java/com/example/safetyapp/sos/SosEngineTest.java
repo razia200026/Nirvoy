@@ -420,6 +420,55 @@ public class SosEngineTest {
         assertEquals(0, phone.timers.size());
     }
 
+    // --- Android's limit of 30 SMS a minute ---
+
+    @Test
+    public void withManyContactsAlertsGoBeforeLinks() {
+        phone.partsPerSms = 3; // As with the usual message in Bangla.
+        engine.trigger(SosTrigger.BUTTON, new SosProfile("Anika", "Save me", contacts(12), 0));
+        assertEquals(10, phone.sms.size());
+        phone.confirmAll();
+        engine.onLiveLinkReady(LINK);
+        phone.advance(64 * SECOND);
+        assertEquals("Android would ask the user", 10, phone.sms.size());
+        assertEquals(Delivery.WAITING, phone.state.people.get(11).delivery);
+
+        phone.advance(SECOND);
+        assertEquals(20, phone.sms.size());
+        assertEquals(Arrays.asList("+11", "+12", "+1"), phone.phones().subList(10, 13));
+        assertTrue(phone.sms.get(10).text.startsWith("ALERT") && phone.sms.get(10).text.contains(LINK));
+        phone.confirmAll();
+        phone.advance(SmsLimit.PERIOD_MS);
+        phone.confirmAll();
+        for (int i = 1; i <= 12; i++) assertEquals(1, phone.count("+" + i, LINK));
+        assertEquals(22, phone.sms.size());
+    }
+
+    @Test
+    public void aFailedAlertGoesBeforeTheLinksThatAreWaiting() {
+        phone.partsPerSms = 5;
+        engine.trigger(SosTrigger.BUTTON, new SosProfile("Anika", "Save me", contacts(6), 0));
+        phone.fail("+2");
+        phone.confirmAll();
+        engine.onLiveLinkReady(LINK);
+        phone.advance(65 * SECOND);
+        assertEquals("+2", phone.sms.get(6).phone);
+        assertEquals("+1", phone.sms.get(7).phone);
+    }
+
+    @Test
+    public void nothingWaitsForRoomAfterTheEnd() {
+        phone.partsPerSms = 15;
+        engine.trigger(SosTrigger.BUTTON, new SosProfile("Anika", "Save me", contacts(3), 0));
+        assertEquals(2, phone.sms.size());
+        engine.stop();
+        assertEquals(0, phone.timers.size());
+        phone.advance(5 * MINUTE);
+        assertEquals(2, phone.sms.size());
+        engine.trigger(SosTrigger.BUTTON, new SosProfile("Anika", "Save me", contacts(3), 0));
+        assertEquals("the next SOS is not held up", 4, phone.sms.size());
+    }
+
     // --- failures ---
 
     @Test
@@ -682,6 +731,12 @@ public class SosEngineTest {
     }
 
     /** A phone with a clock that only moves when told to. */
+    private static List<Contact> contacts(int count) {
+        List<Contact> contacts = new ArrayList<>();
+        for (int i = 1; i <= count; i++) contacts.add(new Contact("Person " + i, "+" + i));
+        return contacts;
+    }
+
     private final class FakePhone implements SosEngine.Host {
         long now = 1_800_000_000_000L;
         boolean hasService = true;
@@ -695,6 +750,8 @@ public class SosEngineTest {
         SosState state = SosState.IDLE;
         final List<Sms> sms = new ArrayList<>();
         final List<Timer> timers = new ArrayList<>();
+        final SmsLimit limit = new SmsLimit();
+        int partsPerSms = 1;
 
         void advance(long ms) {
             long end = now + ms;
@@ -760,7 +817,12 @@ public class SosEngineTest {
 
         @Override public void unschedule(Runnable task) { timers.removeIf(t -> t.task == task); }
 
-        @Override public void sendSms(int token, String to, String text) { sms.add(new Sms(token, to, text)); }
+        @Override public void sendSms(int token, String to, String text) {
+            sms.add(new Sms(token, to, text));
+            limit.add(partsPerSms, now);
+        }
+
+        @Override public long smsWaitMs(String text) { return limit.waitFor(partsPerSms, now); }
 
         @Override public boolean hasMobileService() { return hasService; }
 
