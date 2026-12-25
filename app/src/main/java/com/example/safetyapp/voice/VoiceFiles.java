@@ -35,7 +35,7 @@ final class VoiceFiles {
     }
 
     @VisibleForTesting
-    static String place = "https://github.com/humayun2000444/Nirvoy/releases/download/voice-files-1/";
+    static String place = "https://github.com/razia200026/Nirvoy/releases/download/voice-files-1/";
 
     private static final int TIMEOUT_MS = 20_000;
     /** In a row, without anything new. A mobile connection can break many times during one file. */

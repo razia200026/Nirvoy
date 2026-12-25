@@ -19,8 +19,8 @@ android {
         applicationId = "com.nirvoy.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 5
-        versionName = "3.1.1"
+        versionCode = 6
+        versionName = "3.1.2"
     }
 
     androidResources {

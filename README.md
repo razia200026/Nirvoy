@@ -6,7 +6,7 @@
 
 [![Android](https://img.shields.io/badge/Platform-Android-green.svg)](https://www.android.com/)
 [![API](https://img.shields.io/badge/API-24%2B-brightgreen.svg?style=flat)](https://android-arsenal.com/api?level=24)
-[![Version](https://img.shields.io/badge/Version-3.1.1-blue.svg)](https://github.com/humayun2000444/Nirvoy/releases)
+[![Version](https://img.shields.io/badge/Version-3.1.2-blue.svg)](https://github.com/razia200026/Nirvoy/releases)
 [![License](https://img.shields.io/badge/License-Educational-orange.svg)](LICENSE)
 
 </div>
@@ -281,7 +281,7 @@ Two calls for help within 8 seconds start the countdown, and then there are at l
 The phone listens by itself with [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), for one language at
 a time. No sound is recorded or sent. It is off by default. When somebody turns it on, the app loads a
 voice file, once, from the release
-[`voice-files-1`](https://github.com/humayun2000444/Nirvoy/releases/tag/voice-files-1): 23 MB for Bangla,
+[`voice-files-1`](https://github.com/razia200026/Nirvoy/releases/tag/voice-files-1): 23 MB for Bangla,
 55 MB for English.
 
 | | Bangla | English |
@@ -322,7 +322,7 @@ counts only once (`CallFinder`).
 ### Step 1: Clone Repository
 
 ```bash
-git clone https://github.com/humayun2000444/Nirvoy.git
+git clone https://github.com/razia200026/Nirvoy.git
 cd Nirvoy
 ```
 
@@ -674,7 +674,7 @@ We welcome contributions! Please:
 
 - **Email:** shraboni.diit@gmail.com
 - **Project Type:** Educational/Research
-- **Version:** 3.1.1
+- **Version:** 3.1.2
 - **Last Updated:** December 2026
 
 ---
@@ -724,7 +724,7 @@ services (911, 112, etc.) when in immediate danger.
 
 ---
 
-**Version 3.1.1** | **Last Updated: December 2026**
+**Version 3.1.2** | **Last Updated: December 2026**
 
 Made with ❤️ for a safer world
 
