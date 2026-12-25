@@ -78,13 +78,7 @@
 
                 <include android:id="@+id/row_guide" layout="@layout/item_setting" />
 
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/switch_voice"
-                    style="@style/Widget.App.SwitchRow"
-                    app:drawableStartCompat="@drawable/icon_mic"
-                    app:drawableTint="?attr/colorOnSurfaceVariant" />
-
-                <include android:id="@+id/row_voice_phrases" layout="@layout/item_setting" />
+                <include android:id="@+id/row_voice" layout="@layout/item_setting" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -133,6 +127,8 @@
                 <include android:id="@+id/row_delete" layout="@layout/item_setting" />
 
                 <include android:id="@+id/row_privacy" layout="@layout/item_setting" />
+
+                <include android:id="@+id/row_licenses" layout="@layout/item_setting" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

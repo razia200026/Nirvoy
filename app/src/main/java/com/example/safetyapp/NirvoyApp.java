@@ -8,6 +8,8 @@ import androidx.appcompat.app.AppCompatDelegate;
 import com.example.safetyapp.sos.Notifications;
 import com.example.safetyapp.sos.SosService;
 import com.example.safetyapp.sos.SosStore;
+import com.example.safetyapp.voice.VoiceSos;
+import com.google.firebase.FirebaseApp;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.database.FirebaseDatabase;
 
@@ -18,10 +20,11 @@ public class NirvoyApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        Notifications.createChannels(this);
+        if (FirebaseApp.getApps(this).isEmpty()) return; // In the process of VoiceService, which needs nothing else.
         AppCompatDelegate.setDefaultNightMode(nightMode(this));
         // Keeps changes made without internet, such as a new contact, until they reach the server.
         FirebaseDatabase.getInstance().setPersistenceEnabled(true);
-        Notifications.createChannels(this);
         FirebaseAuth.getInstance().addAuthStateListener(auth -> {
             if (auth.getCurrentUser() == null) forgetUser(this);
         });
@@ -34,7 +37,7 @@ public class NirvoyApp extends Application {
                 .edit().remove(MainActivity.ONBOARDING_SHOWN).apply();
         SosService.refresh(context);
         LocationTrackingService.stop(context);
-        VoiceDetectionService.turnOff(context);
+        VoiceSos.turnOff(context);
     }
 
     /** One of the MODE_NIGHT values of AppCompatDelegate. */

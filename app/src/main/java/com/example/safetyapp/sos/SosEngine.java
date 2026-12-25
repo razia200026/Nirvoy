@@ -147,6 +147,7 @@ public final class SosEngine {
     }
 
     static final long[] RETRY_DELAYS_MS = {10_000, 30_000, 60_000, 120_000, 300_000};
+    static final int MIN_VOICE_COUNTDOWN_SECONDS = 5;
     static final long SERVICE_CHECK_MS = 10_000;
     static final int MAX_SERVICE_CHECKS = 30;
     /** If the phone never reports a result, treat the message as failed after this long. */
@@ -200,8 +201,14 @@ public final class SosEngine {
     public void trigger(SosTrigger source, SosProfile userProfile) {
         if (phase != Phase.IDLE) return;
         begin(host.now(), source, userProfile);
-        if (userProfile.countdownSeconds > 0) countDown(userProfile.countdownSeconds);
+        if (countdownSeconds() > 0) countDown(countdownSeconds());
         else activate(0);
+    }
+
+    /** A film can call for help too. So after a call, there is always time to cancel. */
+    private int countdownSeconds() {
+        return trigger == SosTrigger.VOICE ? Math.max(MIN_VOICE_COUNTDOWN_SECONDS, profile.countdownSeconds)
+                : profile.countdownSeconds;
     }
 
     public void sendNow() {
@@ -359,7 +366,7 @@ public final class SosEngine {
         }
         long left = (saved.deadline - host.now() + 999) / 1000;
         if (!saved.active && left > 0) {
-            countDown((int) Math.min(left, profile.countdownSeconds));
+            countDown((int) Math.min(left, countdownSeconds()));
         } else {
             activate(saved.callsMade);
             if (saved.callsStopped) stopCalls();

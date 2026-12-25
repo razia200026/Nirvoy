@@ -6,9 +6,11 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.ComponentName;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.net.Uri;
@@ -45,6 +47,7 @@ import androidx.lifecycle.MutableLiveData;
 import com.google.common.util.concurrent.ListenableFuture;
 
 import com.example.safetyapp.helper.AppLanguage;
+import com.example.safetyapp.voice.VoiceSos;
 
 import java.io.File;
 import java.text.SimpleDateFormat;
@@ -68,6 +71,15 @@ public class VideoRecordingService extends LifecycleService {
     private static final MutableLiveData<Status> STATUS = new MutableLiveData<>(Status.IDLE);
 
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private final ServiceConnection microphone = new ServiceConnection() {
+        @Override
+        public void onServiceConnected(ComponentName name, IBinder service) {
+        }
+
+        @Override
+        public void onServiceDisconnected(ComponentName name) {
+        }
+    };
     private PowerManager.WakeLock wakeLock;
     private Recording recording;
     private boolean started;
@@ -112,6 +124,7 @@ public class VideoRecordingService extends LifecycleService {
     public void onCreate() {
         super.onCreate();
         createNotificationChannel();
+        VoiceSos.lendMicrophone(this, microphone); // Not every phone can use it twice at the same time.
         wakeLock = getSystemService(PowerManager.class)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SafetyApp::VideoRecording");
         wakeLock.acquire(RECORD_DURATION_MS + 30_000);
@@ -230,6 +243,7 @@ public class VideoRecordingService extends LifecycleService {
     @Override
     public void onDestroy() {
         super.onDestroy();
+        unbindService(microphone);
         handler.removeCallbacksAndMessages(null);
         if (STATUS.getValue() == Status.RECORDING) STATUS.setValue(Status.IDLE);
         if (wakeLock.isHeld()) wakeLock.release();

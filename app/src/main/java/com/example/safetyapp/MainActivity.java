@@ -27,6 +27,7 @@ import com.example.safetyapp.ui.HomeFragment;
 import com.example.safetyapp.ui.ProfileFragment;
 import com.example.safetyapp.ui.SettingsFragment;
 import com.example.safetyapp.ui.WindowSize;
+import com.example.safetyapp.voice.VoiceSos;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
@@ -81,7 +82,7 @@ public class MainActivity extends BaseActivity {
         Watchdog.look(this);
         SosService.refresh(this);
         LocationFeed.remember(this);
-        VoiceDetectionService.startIfOn(this);
+        VoiceSos.start(this);
 
         // Offered once. After that, Home shows whatever is still missing.
         SharedPreferences notes = getSharedPreferences(SosService.THIS_PHONE, MODE_PRIVATE);

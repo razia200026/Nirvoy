@@ -15,6 +15,7 @@ import androidx.core.app.NotificationManagerCompat;
 import com.example.safetyapp.MainActivity;
 import com.example.safetyapp.R;
 import com.example.safetyapp.helper.AppLanguage;
+import com.example.safetyapp.voice.VoiceSos;
 
 /**
  * Notices when the phone has stopped the protection, which some phones do to save battery. An alarm
@@ -66,6 +67,7 @@ public final class Watchdog extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
+        VoiceSos.look(context);
         if (SosService.isRunning()) {
             notes(context).edit().putLong(SEEN, System.currentTimeMillis()).apply();
             return;

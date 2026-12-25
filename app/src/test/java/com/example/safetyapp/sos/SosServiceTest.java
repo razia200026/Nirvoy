@@ -33,6 +33,8 @@ import com.example.safetyapp.ScreenActivity;
 import com.example.safetyapp.sos.SosState.Delivery;
 import com.example.safetyapp.sos.SosState.Phase;
 import com.example.safetyapp.ui.Screen;
+import com.example.safetyapp.voice.CallLanguage;
+import com.example.safetyapp.voice.VoiceSos;
 
 import org.junit.After;
 import org.junit.Before;
@@ -101,6 +103,20 @@ public class SosServiceTest {
         deliver("refresh");
         assertEquals(Notifications.GUARD, shadowOf(service.get()).getLastForegroundNotificationId());
         assertFalse(shadowOf(service.get()).isStoppedBySelf());
+    }
+
+    @Test
+    public void staysOnForVoiceSosAlone() {
+        app.getSharedPreferences(SosService.SETTINGS, Context.MODE_PRIVATE).edit()
+                .putInt(SosService.SETTING_SHAKES, 0).putInt(SosService.SETTING_PRESSES, 0).commit();
+        VoiceSos.turnOn(app, CallLanguage.ENGLISH);
+        deliver("refresh");
+        assertFalse(shadowOf(service.get()).isStoppedBySelf());
+        assertEquals("Call for help loudly, two times, to send an SOS", shadowOf(service.get())
+                .getLastForegroundNotification().extras.getString(Notification.EXTRA_TEXT));
+        VoiceSos.turnOff(app);
+        deliver("refresh");
+        assertTrue(shadowOf(service.get()).isStoppedBySelf());
     }
 
     @Test

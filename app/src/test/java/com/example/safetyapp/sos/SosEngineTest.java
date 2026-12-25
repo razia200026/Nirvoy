@@ -110,6 +110,22 @@ public class SosEngineTest {
     }
 
     @Test
+    public void afterACallThereIsAlwaysTimeToCancel() {
+        engine.trigger(SosTrigger.VOICE, profile(0));
+        assertEquals(0, phone.sms.size());
+        assertEquals(5, phone.state.secondsLeft);
+        SosEngine.Saved saved = engine.save();
+        phone.advance(2 * SECOND);
+        SosEngine restarted = new SosEngine(phone, TEXTS);
+        restarted.resume(saved);
+        assertEquals(3, phone.state.secondsLeft);
+        engine.cancel();
+        restarted.cancel();
+        engine.trigger(SosTrigger.VOICE, profile(10));
+        assertEquals(10, phone.state.secondsLeft);
+    }
+
+    @Test
     public void secondTriggerIsIgnoredWhileOneIsRunning() {
         engine.trigger(SosTrigger.SHAKE, profile(10));
         phone.advance(4 * SECOND);

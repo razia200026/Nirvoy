@@ -10,6 +10,7 @@ lifecycle = "2.9.4"
 location = "21.3.0"
 material = "1.14.0"
 robolectric = "4.14.1"
+sherpaOnnx = "2.0.4"
 splashscreen = "1.0.1"
 
 [libraries]
@@ -31,3 +32,4 @@ junit = { group = "junit", name = "junit", version.ref = "junit" }
 material = { module = "com.google.android.material:material", version.ref = "material" }
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "location" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+sherpa-onnx = { module = "com.k2fsa.sherpa.onnx:sherpa-onnx", version.ref = "sherpaOnnx" }

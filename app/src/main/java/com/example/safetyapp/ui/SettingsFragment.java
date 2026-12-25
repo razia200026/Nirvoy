@@ -1,6 +1,5 @@
 package com.example.safetyapp.ui;
 
-import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -24,7 +23,6 @@ import androidx.fragment.app.Fragment;
 
 import com.example.safetyapp.NirvoyApp;
 import com.example.safetyapp.R;
-import com.example.safetyapp.VoiceDetectionService;
 import com.example.safetyapp.account.Account;
 import com.example.safetyapp.account.SignupActivity;
 import com.example.safetyapp.account.WelcomeActivity;
@@ -38,6 +36,7 @@ import com.example.safetyapp.sos.SosPin;
 import com.example.safetyapp.sos.SosService;
 import com.example.safetyapp.sos.SosState;
 import com.example.safetyapp.sos.SosStore;
+import com.example.safetyapp.voice.VoiceSos;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
 
@@ -52,14 +51,11 @@ public class SettingsFragment extends Fragment {
     private static final int[] APPEARANCES = {AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM,
             AppCompatDelegate.MODE_NIGHT_NO, AppCompatDelegate.MODE_NIGHT_YES};
 
-    private final ActivityResultLauncher<String> microphone = registerForActivityResult(
-            new ActivityResultContracts.RequestPermission(), this::onMicrophoneAnswer);
     private final ActivityResultLauncher<String[]> phone = registerForActivityResult(
             new ActivityResultContracts.RequestMultiplePermissions(), granted -> onPhoneAnswer());
 
     private SharedPreferences settings;
     private MaterialSwitch calls;
-    private MaterialSwitch voice;
 
     public SettingsFragment() {
         super(R.layout.fragment_settings);
@@ -69,21 +65,11 @@ public class SettingsFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         settings = requireContext().getSharedPreferences(SosService.SETTINGS, Context.MODE_PRIVATE);
         calls = view.findViewById(R.id.switch_calls);
-        voice = view.findViewById(R.id.switch_voice);
         describe(calls, R.string.settings_calls, R.string.settings_calls_why);
         calls.setVisibility(PhoneCalls.isPossible(requireContext()) ? View.VISIBLE : View.GONE);
         calls.setOnClickListener(v -> onCallsTapped());
         bindSwitch(view.findViewById(R.id.switch_beep), R.string.settings_beep, R.string.settings_beep_why, "sound", false);
         bindSwitch(view.findViewById(R.id.switch_vibrate), R.string.settings_vibrate, 0, "vibration", true);
-        describe(voice, R.string.voice_experimental, 0);
-        voice.setOnClickListener(v -> {
-            if (voice.isChecked()) {
-                confirmVoice();
-            } else {
-                VoiceDetectionService.turnOff(requireContext());
-                showAll();
-            }
-        });
         ((TextView) view.findViewById(R.id.tv_version)).setText(versionName());
     }
 
@@ -137,12 +123,17 @@ public class SettingsFragment extends Fragment {
             row(R.id.row_guide, R.drawable.icon_phone, R.string.title_guide,
                     getString(R.string.settings_guide, maker.name), v -> Screen.PHONE_GUIDE.open(context));
         }
-        voice.setChecked(VoiceDetectionService.isOn(context));
-        requireView().findViewById(R.id.row_voice_phrases).setVisibility(voice.isChecked() ? View.VISIBLE : View.GONE);
-        row(R.id.row_voice_phrases, R.drawable.icon_mic, R.string.voice_phrases, null, v -> Screen.VOICE.open(context));
+        requireView().findViewById(R.id.row_voice).setVisibility(VoiceSos.isPossible() ? View.VISIBLE : View.GONE);
+        row(R.id.row_voice, R.drawable.icon_mic, R.string.title_voice, voiceStatus(context), v -> Screen.VOICE.open(context));
 
         showAppSettings(context);
         showAccount(context);
+    }
+
+    private String voiceStatus(Context context) {
+        if (!VoiceSos.isOn(context)) return getString(R.string.off);
+        return VoiceSos.isReady(context) ? getString(R.string.voice_on, getString(VoiceSos.language(context).title))
+                : getString(R.string.voice_not_ready);
     }
 
     private void showAppSettings(Context context) {
@@ -176,6 +167,7 @@ public class SettingsFragment extends Fragment {
         }
         row(R.id.row_delete, R.drawable.icon_delete, R.string.title_delete, null, v -> Screen.DELETE_ACCOUNT.open(context));
         row(R.id.row_privacy, R.drawable.icon_policy, R.string.privacy_policy, null, v -> Share.openPrivacyPolicy(context));
+        row(R.id.row_licenses, R.drawable.icon_legal, R.string.title_licenses, null, v -> Screen.LICENSES.open(context));
     }
 
     private String count(int plural, int value) {
@@ -267,27 +259,6 @@ public class SettingsFragment extends Fragment {
                 })
                 .setNegativeButton(R.string.cancel, null)
                 .show());
-    }
-
-    private void confirmVoice() {
-        new MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.voice_experimental)
-                .setMessage(R.string.voice_warning)
-                .setPositiveButton(R.string.turn_on, (dialog, which) -> microphone.launch(Manifest.permission.RECORD_AUDIO))
-                .setNegativeButton(R.string.cancel, null)
-                .setOnDismissListener(dialog -> {
-                    if (isAdded()) showAll(); // Puts the switch back unless it was really turned on.
-                })
-                .show();
-    }
-
-    private void onMicrophoneAnswer(boolean granted) {
-        if (granted) {
-            VoiceDetectionService.turnOn(requireContext());
-        } else {
-            Toast.makeText(requireContext(), R.string.voice_no_microphone, Toast.LENGTH_LONG).show();
-        }
-        showAll();
     }
 
     private void confirmLogOut() {

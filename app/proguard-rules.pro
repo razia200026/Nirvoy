@@ -22,3 +22,7 @@
 # Firebase fills these classes by field and method name, which R8 would otherwise rename.
 -keepattributes Signature
 -keep class com.example.safetyapp.Contact { *; }
+
+# The native part of the voice engine looks for these by name.
+-keepnames class com.k2fsa.sherpa.onnx.**
+-keepclassmembers class com.k2fsa.sherpa.onnx.** { *; }

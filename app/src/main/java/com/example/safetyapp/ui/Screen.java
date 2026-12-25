@@ -18,7 +18,8 @@ public enum Screen {
     IM_SAFE(R.string.title_im_safe, ImSafeFragment.class),
     NUMBERS(R.string.title_numbers, NumbersFragment.class),
     COUNTRY(R.string.title_country, CountryFragment.class),
-    VOICE(R.string.voice_experimental, VoiceFragment.class),
+    VOICE(R.string.title_voice, VoiceFragment.class),
+    LICENSES(R.string.title_licenses, LicensesFragment.class),
     DELETE_ACCOUNT(R.string.title_delete, DeleteAccountFragment.class);
 
     public final int title;
@@ -30,7 +31,8 @@ public enum Screen {
     }
 
     public Intent intent(Context context) {
-        return new Intent(context, ScreenActivity.class).putExtra(ScreenActivity.EXTRA_SCREEN, name());
+        return new Intent(context, ScreenActivity.class).putExtra(ScreenActivity.EXTRA_SCREEN, name())
+                .setAction(name()); // Android ignores extras when it compares the intents of two notifications.
     }
 
     public void open(Context context) {

@@ -12,6 +12,7 @@ Everything to paste into the Play Console, in the order in which it asks. The ru
 - [x] The web pages are online: `/privacy`, `/delete-account` and the live page `/track`.
 - [ ] Test the release build on a real phone: SMS, calls, Google login, SOS with the app closed, restart of the phone.
 - [ ] `com.nirvoy.app` is the name of the app for good after the first upload.
+- [ ] Decide about shaking (see "Battery" below).
 
 A personal developer account from after 13 November 2023 first needs a closed test: at least 12 testers for 14 days in a row.
 
@@ -21,6 +22,12 @@ A personal developer account from after 13 November 2023 first needs a closed te
 - **Privacy policy:** Google wants the policy to name either the owner of the account or the app. It names the app, so the developer in it may be somebody else. It is clearer for users to add who publishes the app.
 - **Permission:** the owner needs the OK of the authors to publish the app (see the first point above).
 - **Later:** the app belongs to that account. It can be moved to another one ("Transfer app").
+
+### Battery
+
+Since March 2026, Google Play may show an app less often, and warn about it on its page, when it keeps the phone awake for two hours or more within a day, in more than 5 % of its sessions. Shaking needs exactly that, all day, and it is on for everybody. The power button and Voice SOS do not count: the button needs nothing, and while the microphone is recording, Android itself keeps the phone awake, which Google leaves out.
+
+A way out, not built yet: many phones have a motion sensor that wakes the phone by itself. There, Nirvoy would no longer have to keep it awake. On all other phones, shaking would be off at the start, and people could turn it on. More about the rule in [Android's documentation](https://developer.android.com/topic/performance/vitals/excessive-wakelock).
 
 ## 2. Store listing
 
@@ -185,13 +192,13 @@ Nothing is **shared** in Google's sense: Firebase works on our behalf, and the e
 
 Firebase also notes IP addresses, against misuse. If the form has an entry for them, tick it, with the purpose "Fraud prevention, security, and compliance". Nirvoy does not use them to find out where somebody is.
 
-None of it is only processed for a moment ("ephemerally"). Not collected: videos (they stay on the phone), SMS, app activity, crash logs, device IDs. Voice SOS uses the speech recognition of the phone, and Nirvoy itself neither stores nor sends sound.
+None of it is only processed for a moment ("ephemerally"). Not collected: videos (they stay on the phone), SMS, app activity, crash logs, device IDs. Voice SOS listens on the phone itself: the sound is neither stored nor sent, so it is not "collected" in Google's sense. The voice file that it loads from GitHub contains only data. Google does not allow apps to load program code from anywhere else.
 
 ## 4. Permissions that Google checks by hand
 
 Each of these needs a video, on YouTube (unlisted is enough) or as an MP4 link. Two are enough:
 
-- **Video A, about a minute, for everything except background location.** Home screen with "SOS is ready" › tap SOS › countdown › SMS going out › the contact's phone with the SMS and the live map › a call comes in › "I'm safe, stop the SOS". Then: lock the phone, shake it, and the countdown appears over the lock screen. Then: Share location, with its notification and Stop. Then: Record video, with its notification.
+- **Video A, about a minute, for everything except background location.** Home screen with "SOS is ready" › tap SOS › countdown › SMS going out › the contact's phone with the SMS and the live map › a call comes in › "I'm safe, stop the SOS". Then: lock the phone, shake it, and the countdown appears over the lock screen. Then: Share location, with its notification and Stop. Then: Record video, with its notification. Then: Settings › Voice SOS › turn it on › leave the app, call "Help me! Help me!", and the countdown appears.
 - **Video B, at most 30 seconds, for background location.** Settings › Permissions › "Location all the time" › the app's own explanation › Android's question › "Allow all the time". Then close the app, shake the phone, and show that the SMS contains the location.
 
 ### SMS (`SEND_SMS`)
@@ -223,7 +230,7 @@ Without background location, an SOS that starts this way could not say where the
 | Special use | Watches for the user's emergency gesture (shake or power button), then runs the countdown and the SOS: SMS with retries, and calls. No other type fits, because it waits for a gesture, not for a time or a message. | The gesture would do nothing in an emergency, or a running SOS would stop halfway. |
 | Location | Sends the position to the emergency contacts during an SOS, and to people the user shares it with. The user starts and stops both. | The contacts would see an old position. |
 | Camera, microphone | Records one minute of video with sound as evidence, after a tap or at the start of an SOS. It stays on the phone. | The evidence would be lost. |
-| Microphone (Voice SOS, beta) | Listens for a call for help. Only if the user has turned it on. | A call for help would not be heard. |
+| Microphone (Voice SOS, beta) | Background audio access for voice commands: listens for a call for help ("Help me!" two times) and then starts the SOS countdown. Only if the user has turned it on. The phone does this offline, without recording or sending any sound. A notification is shown the whole time. | A call for help would not be heard. |
 
 ### Full-screen alerts (`USE_FULL_SCREEN_INTENT`)
 

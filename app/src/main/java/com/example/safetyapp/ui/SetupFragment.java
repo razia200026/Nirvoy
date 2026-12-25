@@ -229,19 +229,9 @@ public class SetupFragment extends Fragment {
         // Android did not even show its question. Either the user refused for good, or the app does not come
         // from a store: since Android 15 such apps get no SMS until the user lifts the block in App info.
         if (asked != null && !has(asked) && !couldExplain && !shouldShowRequestPermissionRationale(asked)) {
-            explainAppInfo();
+            BlockedPermission.explain(requireContext(), askedTitle);
         }
         asked = null;
-    }
-
-    private void explainAppInfo() {
-        new MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.setup_blocked)
-                .setMessage(getString(R.string.setup_blocked_steps, askedTitle))
-                .setPositiveButton(R.string.setup_open_app_info,
-                        (dialog, which) -> openSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS))
-                .setNegativeButton(R.string.cancel, null)
-                .show();
     }
 
     private void openSettings(String action) {
@@ -249,7 +239,7 @@ public class SetupFragment extends Fragment {
         try {
             startActivity(new Intent(action, app));
         } catch (ActivityNotFoundException e) { // Some phones lack the specific page.
-            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app));
+            BlockedPermission.openAppInfo(requireContext());
         }
     }
 }

@@ -14,6 +14,7 @@
     <string name="off">Off</string>
     <string name="allow">Allow</string>
     <string name="turn_on">Turn on</string>
+    <string name="try_again">Try again</string>
     <string name="turn_off">Turn off</string>
     <string name="saved_on_phone_only">Saved on this phone, but not in your account</string>
 
@@ -30,7 +31,9 @@
     <string name="title_numbers">Emergency numbers</string>
     <string name="title_name">What is your name?</string>
     <string name="title_guide">Keep Nirvoy running</string>
+    <string name="title_voice">Voice SOS (beta)</string>
     <string name="title_country">Country</string>
+    <string name="title_licenses">Open-source licences</string>
     <string name="title_delete">Delete account and data</string>
     <string name="onboarding_step">Step %1$d of %2$d</string>
 
@@ -242,6 +245,7 @@
     <string name="guard_both">Shake %1$d× or press power %2$d× to send an SOS</string>
     <string name="guard_shake">Shake %1$d× to send an SOS</string>
     <string name="guard_power">Press power %1$d× to send an SOS</string>
+    <string name="guard_voice">Call for help loudly, two times, to send an SOS</string>
     <string name="guard_no_contacts">Add an emergency contact so an SOS can reach someone</string>
     <string name="guard_no_sms">SMS is not allowed, so an SOS cannot reach anyone. Tap to fix.</string>
     <string name="guard_stopped_title">The protection has stopped</string>
@@ -318,18 +322,48 @@
     <string name="video_saved_text">It is only on this phone, in Movies/Safety Evidence</string>
     <string name="video_needs_camera">Allow the camera to record video</string>
 
-    <!-- Voice trigger -->
-    <string name="voice_experimental">Voice SOS (beta)</string>
-    <string name="voice_warning">This is an experiment. It can miss a real call for help, and normal talk can set it off. It uses your phone\'s speech recognition, which may send audio to its provider.\n\nRely on the SOS button, shaking or the power button instead.</string>
-    <string name="voice_phrases">See what it listens for</string>
-    <string name="voice_listening">Listening</string>
-    <string name="voice_restarting">One moment…</string>
-    <string name="voice_off">Off. You can turn it on in Settings.</string>
+    <!-- Voice SOS -->
+    <!-- Followed by the language of the call -->
+    <string name="voice_on">On, %1$s</string>
+    <string name="voice_not_ready">Not ready yet</string>
+    <string name="voice_switch">SOS when I call for help</string>
+    <string name="voice_language">Language of the call</string>
+    <string name="voice_call_title">Call loudly, again and again</string>
+    <string name="voice_call_english" translatable="false">Help me! Help me!</string>
+    <string name="voice_call_bangla" translatable="false">আমাকে বাঁচাও! আমাকে বাঁচাও!</string>
+    <string name="voice_more_english">“Save me!” and “Help!” work too. Pause for a moment after each call. Two calls within 8 seconds are enough, but go on until your phone vibrates.</string>
+    <string name="voice_more_bangla">“বাঁচাও!”, “আমাকে বাঁচান!” and “সাহায্য করুন!” work too, but “Help!” does not. Pause for a moment after each call. Two calls within 8 seconds are enough, but go on until your phone vibrates.</string>
+    <string name="voice_load_question">This needs a voice file from the internet, once: %1$d MB. After that, it works without internet.</string>
+    <string name="voice_load">Load it</string>
+    <string name="voice_loading">Loading the voice file</string>
+    <string name="voice_loading_detail">%1$d%% of %2$d MB. You can leave this screen meanwhile.</string>
+    <string name="voice_no_file">The voice file is not here yet</string>
+    <string name="voice_no_internet">It did not arrive. Check your internet connection.</string>
+    <string name="voice_no_space">There is not enough free space on this phone.</string>
     <string name="voice_no_microphone">The microphone is not allowed</string>
-    <string name="voice_not_available">This phone has no speech recognition</string>
-    <string name="voice_how">Say one of these loudly and clearly. The SOS countdown then starts.</string>
-    <string name="voice_paused_title">Voice trigger is paused</string>
-    <string name="voice_paused_text">Your phone restarted. Open the app to turn it back on.</string>
+    <string name="voice_no_microphone_why">Without it, your phone cannot hear you call.</string>
+    <string name="voice_microphone">Microphone</string>
+    <string name="voice_starting">One moment…</string>
+    <string name="voice_listening">Listening for your call</string>
+    <string name="voice_try">Try it now: call loudly, two times. While this screen is open, nothing is sent.</string>
+    <string name="voice_heard">Heard you</string>
+    <string name="voice_heard_why">Now call a second time.</string>
+    <string name="voice_works">It works</string>
+    <string name="voice_works_why">Anywhere else, the SOS countdown would start now. Nothing was sent. Try it from further away too.</string>
+    <string name="voice_deaf">Cannot hear anything</string>
+    <string name="voice_deaf_why">A call or another app is using the microphone, or the microphone is switched off on your phone.</string>
+    <string name="voice_slow">This phone is too slow for Voice SOS</string>
+    <string name="voice_slow_why">It can miss your call. Rely on the SOS button, shaking or the power button.</string>
+    <string name="voice_broken">Voice SOS does not work on this phone</string>
+    <string name="voice_broken_why">Use the SOS button, shaking or the power button instead.</string>
+    <string name="voice_notes">Good to know</string>
+    <string name="voice_note_missed">It can miss a call, above all in loud noise or from far away. The SOS button, shaking and the power button are safer.</string>
+    <string name="voice_note_false">A film or loud talk can set it off. You then have at least 5 seconds to cancel.</string>
+    <string name="voice_note_private">The sound stays on your phone. It is not recorded and not sent.</string>
+    <string name="voice_note_battery">Listening all the time uses battery. Android shows that the microphone is on.</string>
+    <string name="voice_note_restart">After a restart of your phone, open Nirvoy once.</string>
+    <string name="voice_paused_title">Voice SOS is paused</string>
+    <string name="voice_paused_text">Open Nirvoy to turn it back on</string>
 
     <!-- Settings -->
     <string name="settings_sos">When you need help</string>

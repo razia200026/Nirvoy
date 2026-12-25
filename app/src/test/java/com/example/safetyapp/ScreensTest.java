@@ -10,10 +10,12 @@ import static org.robolectric.Shadows.shadowOf;
 
 import android.Manifest;
 import android.app.Application;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.os.Binder;
 import android.os.Looper;
 import android.provider.Settings;
 import android.telephony.TelephonyManager;
@@ -22,6 +24,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AutoCompleteTextView;
+import android.widget.CompoundButton;
 import android.widget.ImageView;
 import android.widget.ListAdapter;
 import android.widget.ListView;
@@ -48,22 +51,31 @@ import com.example.safetyapp.ui.ContactsFragment;
 import com.example.safetyapp.ui.CountryFragment;
 import com.example.safetyapp.ui.HomeFragment;
 import com.example.safetyapp.ui.ImSafeFragment;
+import com.example.safetyapp.ui.LicensesFragment;
 import com.example.safetyapp.ui.MessageFragment;
 import com.example.safetyapp.ui.NumbersFragment;
 import com.example.safetyapp.ui.PhoneGuideFragment;
 import com.example.safetyapp.ui.ProfileFragment;
 import com.example.safetyapp.ui.SettingsFragment;
 import com.example.safetyapp.ui.SetupFragment;
+import com.example.safetyapp.ui.VoiceFragment;
+import com.example.safetyapp.voice.CallLanguage;
+import com.example.safetyapp.voice.VoiceLoad;
+import com.example.safetyapp.voice.VoiceService;
+import com.example.safetyapp.voice.VoiceSos;
+import com.example.safetyapp.voice.VoiceState;
 import com.google.android.material.textfield.TextInputLayout;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.FirebaseOptions;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.shadows.ShadowActivity;
@@ -71,6 +83,7 @@ import org.robolectric.shadows.ShadowBuild;
 import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowToast;
 
+import java.io.File;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -108,6 +121,12 @@ public class ScreensTest {
         settings.edit().clear().commit();
         store = SosStore.get(app);
         store.clear();
+    }
+
+    /** Otherwise they would go on listening to what happens in the next tests. */
+    @After
+    public void closeScreens() {
+        for (ActivityController<Host> screen : hosts) screen.close();
     }
 
     // --- Home ---
@@ -240,16 +259,66 @@ public class ScreensTest {
         assertEquals("Off", valueOf(screen, R.id.row_shakes));
     }
 
+    // --- Voice SOS ---
+
     @Test
-    public void voiceTriggerStaysOffWhenTheWarningIsDeclined() {
-        View screen = open(new SettingsFragment());
-        android.widget.CompoundButton voice = screen.findViewById(R.id.switch_voice);
+    public void voiceSosAsksBeforeItLoadsAnything() {
+        View screen = open(new VoiceFragment());
+        assertEquals("Help me! Help me!", textOf(screen, R.id.tv_voice_call));
+        assertEquals(View.GONE, screen.findViewById(R.id.card_voice_status).getVisibility());
+        CompoundButton voice = screen.findViewById(R.id.switch_voice);
         voice.performClick();
         assertTrue(voice.isChecked());
-        ((AlertDialog) ShadowDialog.getLatestDialog()).getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+        AlertDialog question = (AlertDialog) ShadowDialog.getLatestDialog();
+        assertTrue(textOf(question.getWindow().getDecorView(), android.R.id.message).contains("55 MB"));
+        question.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
         shadowOf(Looper.getMainLooper()).idle();
         assertFalse(voice.isChecked());
-        assertFalse(settings.getBoolean("voice_detection", false));
+        assertFalse(VoiceSos.isOn(app));
+        assertNull(VoiceLoad.current().getValue());
+    }
+
+    @Test
+    public void voiceSosSaysWhatIsMissing() {
+        VoiceSos.turnOn(app, CallLanguage.BANGLA);
+        View screen = open(new VoiceFragment());
+        assertEquals("আমাকে বাঁচাও! আমাকে বাঁচাও!", textOf(screen, R.id.tv_voice_call));
+        assertEquals("The microphone is not allowed", textOf(screen, R.id.tv_voice_status));
+        assertEquals("Allow", textOf(screen, R.id.btn_voice));
+        assertEquals(View.VISIBLE, screen.findViewById(R.id.btn_voice).getVisibility());
+        host.pause().stop();
+        assertEquals("Not ready yet", valueOf(open(new SettingsFragment()), R.id.row_voice));
+    }
+
+    @Test
+    public void callsAreShownWhileTryingVoiceSosOut() {
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO);
+        // As if the voice file had been loaded. Otherwise this would load it from the internet.
+        assertTrue(new File(app.getNoBackupFilesDir(), "voice/nirvoy-voice-en-1").mkdirs());
+        shadowOf(app).setComponentNameAndServiceForBindService(new ComponentName(app, VoiceService.class), new Binder());
+        VoiceSos.turnOn(app, CallLanguage.ENGLISH);
+        VoiceFragment voice = new VoiceFragment();
+        View screen = open(voice);
+
+        voice.onState(VoiceState.LISTENING);
+        assertEquals("Listening for your call", textOf(screen, R.id.tv_voice_status));
+        voice.onCall(false);
+        assertEquals("Heard you", textOf(screen, R.id.tv_voice_status));
+        voice.onCall(true);
+        assertEquals("It works", textOf(screen, R.id.tv_voice_status));
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(9));
+        assertEquals("Listening for your call", textOf(screen, R.id.tv_voice_status));
+
+        host.pause().stop();
+        assertEquals("On, English", valueOf(open(new SettingsFragment()), R.id.row_voice));
+        assertNull(VoiceLoad.current().getValue());
+    }
+
+    @Test
+    public void licencesOfTheWorksInTheAppCanBeRead() {
+        String text = textOf(open(new LicensesFragment()), R.id.tv_licenses);
+        for (String part : new String[]{"sherpa-onnx", "Kroko ASR", "Alpha Cephei", "MIT License",
+                "Apache License", "SIL OPEN FONT LICENSE"}) assertTrue(part, text.contains(part));
     }
 
     // --- Other screens ---
@@ -354,16 +423,16 @@ public class ScreensTest {
 
     @Test
     public void nothingKeepsRunningAfterLoggingOut() {
-        VoiceDetectionService.turnOn(app);
+        VoiceSos.turnOn(app, CallLanguage.ENGLISH);
         store.setContacts(Collections.singletonList(new Contact("Ma", "+8801711111111")));
         NirvoyApp.forgetUser(app);
-        assertFalse(VoiceDetectionService.isOn(app));
+        assertFalse(VoiceSos.isOn(app));
         assertTrue(store.contacts().isEmpty());
         List<String> stopped = new ArrayList<>();
         for (Intent next; (next = shadowOf(app).getNextStoppedService()) != null; ) {
             stopped.add(next.getComponent().getClassName());
         }
-        assertTrue(stopped.contains(VoiceDetectionService.class.getName()));
+        assertTrue(stopped.contains(VoiceService.class.getName()));
         assertTrue(stopped.contains(LocationTrackingService.class.getName()));
     }
 
@@ -388,6 +457,7 @@ public class ScreensTest {
     public void onItsSideThePhoneStillShowsTheWholeSosButton() {
         beReady();
         host = Robolectric.buildActivity(Host.class).setup();
+        hosts.add(host);
         host.get().setContentView(R.layout.activity_main);
         View root = host.get().findViewById(R.id.main_root);
         MainActivity.fitWindow(root);
@@ -557,7 +627,8 @@ public class ScreensTest {
         shadowOf(app.getSystemService(TelephonyManager.class)).setNetworkCountryIso(country);
     }
 
-    private org.robolectric.android.controller.ActivityController<Host> host;
+    private ActivityController<Host> host;
+    private final List<ActivityController<Host>> hosts = new ArrayList<>();
 
     /** A screen reader must find every text, and a name for every button without one. */
     private static void checkForScreenReader(View view) {
@@ -578,6 +649,7 @@ public class ScreensTest {
 
     private View open(Fragment fragment) {
         host = Robolectric.buildActivity(Host.class).setup();
+        hosts.add(host);
         host.get().getSupportFragmentManager().beginTransaction().add(android.R.id.content, fragment).commitNow();
         shadowOf(Looper.getMainLooper()).idle();
         checkForScreenReader(fragment.requireView());

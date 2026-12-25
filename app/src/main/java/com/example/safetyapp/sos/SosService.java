@@ -36,6 +36,7 @@ import com.example.safetyapp.helper.AppLanguage;
 import com.example.safetyapp.helper.EmergencyNumbers;
 import com.example.safetyapp.sos.SosState.Phase;
 import com.example.safetyapp.ui.Screen;
+import com.example.safetyapp.voice.VoiceSos;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 
@@ -138,14 +139,23 @@ public class SosService extends Service
 
     private static void send(Context context, Intent intent) {
         intent.setClass(context, SosService.class);
-        if (running) context.startService(intent);
-        else ContextCompat.startForegroundService(context, intent);
+        if (running) {
+            context.startService(intent);
+            return;
+        }
+        try {
+            ContextCompat.startForegroundService(context, intent);
+        } catch (IllegalStateException e) {
+            // Android 12+, in the background. This is enough while another service is on, such as VoiceService.
+            Log.w(TAG, "Not as a foreground service", e);
+            context.startService(intent);
+        }
     }
 
     private static boolean wantsGuard(Context context) {
         SharedPreferences settings = context.getSharedPreferences(SETTINGS, MODE_PRIVATE);
         return SosStore.get(context).hasUser() && (settings.getInt(SETTING_SHAKES, DEFAULT_COUNT) > 0
-                || settings.getInt(SETTING_PRESSES, DEFAULT_COUNT) > 0);
+                || settings.getInt(SETTING_PRESSES, DEFAULT_COUNT) > 0 || VoiceSos.isOn(context));
     }
 
     @Override
@@ -511,8 +521,10 @@ public class SosService extends Service
             text = text(R.string.guard_both, shakes, presses);
         } else if (shakes > 0) {
             text = text(R.string.guard_shake, shakes);
-        } else {
+        } else if (presses > 0) {
             text = text(R.string.guard_power, presses);
+        } else {
+            text = text(R.string.guard_voice);
         }
         return new NotificationCompat.Builder(this, Notifications.CHANNEL_GUARD)
                 .setSmallIcon(R.drawable.ic_notification)

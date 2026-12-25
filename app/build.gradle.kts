@@ -19,8 +19,8 @@ android {
         applicationId = "com.nirvoy.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 3
-        versionName = "3.0.0"
+        versionCode = 4
+        versionName = "3.1.0"
     }
 
     androidResources {
@@ -79,6 +79,19 @@ android {
                 "META-INF/*.kotlin_module"
             )
         }
+        jniLibs {
+            excludes += listOf(
+                // The engine's interface for other programming languages
+                "**/libsherpa-onnx-c-api.so",
+                "**/libsherpa-onnx-cxx-api.so",
+                // Voice SOS is for phones. On other devices, the app works without it, see VoiceSos.isPossible().
+                "lib/x86*/libsherpa-onnx-jni.so",
+                "lib/x86*/libonnxruntime.so"
+            )
+            // An APK holds the engine for two kinds of processors. Packed, the download is half as big.
+            // A bundle for Google Play stays as it is: Play sends each phone only its part, and packs it itself.
+            useLegacyPackaging = gradle.startParameter.taskNames.none { it.contains("bundle", ignoreCase = true) }
+        }
     }
 }
 
@@ -106,6 +119,9 @@ dependencies {
 
     // Cuts the profile photo to a circle
     implementation(libs.image.cropper)
+
+    // Notices calls for help on the phone itself
+    implementation(variantOf(libs.sherpa.onnx) { artifactType("aar") })
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

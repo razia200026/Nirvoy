@@ -1,0 +1,45 @@
+Nirvoy uses these works of others. Thank you!
+
+
+VOICE SOS
+
+sherpa-onnx, by the Next-gen Kaldi team
+https://github.com/k2-fsa/sherpa-onnx
+Apache License 2.0
+It contains kaldi-native-fbank, kaldi-decoder, kaldifst, OpenFst and simple-sentencepiece (Apache License 2.0), KISS FFT (BSD 3-Clause), hclust-cpp (BSD 2-Clause), utf8proc and JSON for Modern C++ (MIT License), and Eigen (Mozilla Public License 2.0, source code at https://gitlab.com/libeigen/eigen).
+
+ONNX Runtime, by Microsoft
+https://github.com/microsoft/onnxruntime
+MIT License
+Works contained in it: https://github.com/microsoft/onnxruntime/blob/main/ThirdPartyNotices.txt
+
+Voice file for Bangla: "vosk-model-small-streaming-bn", by Alpha Cephei Inc.
+https://huggingface.co/alphacep/vosk-model-small-streaming-bn
+Apache License 2.0
+Changed: most of it was converted to 8-bit numbers, which makes it smaller.
+
+Voice file for English: "Kroko ASR" community model, by Banafo
+https://huggingface.co/Banafo/Kroko-ASR
+Creative Commons Attribution-ShareAlike, https://creativecommons.org/licenses/by-sa/4.0/
+Not changed.
+
+
+THE APP
+
+AndroidX, Material Components, CameraX, Firebase Android SDK and Kotlin, by Google, JetBrains and others
+Apache License 2.0
+
+Android Image Cropper, by Arthur Teplitzki, Edmodo and CanHub
+https://github.com/CanHub/Android-Image-Cropper
+Apache License 2.0
+
+Material Symbols (the icons), by Google
+https://fonts.google.com/icons
+Apache License 2.0
+
+Figtree (the font), by Erik Kennedy
+https://github.com/erikdkennedy/figtree
+SIL Open Font License 1.1
+
+
+The full texts of these licences follow.

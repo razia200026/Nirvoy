@@ -6,7 +6,7 @@
 
 [![Android](https://img.shields.io/badge/Platform-Android-green.svg)](https://www.android.com/)
 [![API](https://img.shields.io/badge/API-24%2B-brightgreen.svg?style=flat)](https://android-arsenal.com/api?level=24)
-[![Version](https://img.shields.io/badge/Version-3.0.0-blue.svg)](https://github.com/humayun2000444/Nirvoy/releases)
+[![Version](https://img.shields.io/badge/Version-3.1.0-blue.svg)](https://github.com/humayun2000444/Nirvoy/releases)
 [![License](https://img.shields.io/badge/License-Educational-orange.svg)](LICENSE)
 
 </div>
@@ -85,8 +85,10 @@ Nirvoy addresses these challenges through:
 - **Customizable press count** (2 to 5, or off)
 
 #### 🎤 Voice SOS (beta, off by default)
-- **Listens for phrases** such as "help" in English and Bangla, using the phone's speech recognition
-- **Not reliable enough** to depend on: it can miss a real call for help, and normal talk can set it off
+- **Call loudly, again and again, with a short pause after each call:** "Help me! Help me!" or "আমাকে বাঁচাও! আমাকে বাঁচাও!"
+- **Works offline and with the screen off.** The phone listens by itself: no sound is recorded or sent
+- **Can be tried out** on its screen, without sending anything
+- **An extra, not a guarantee:** it can miss a call in loud noise or from far away, see [the tests](#4-voice-beta)
 
 ### 2. Location Services
 
@@ -164,6 +166,7 @@ Nirvoy addresses these challenges through:
 | CameraX | Video recording |
 | Material Components (Material 3), AppCompat, SplashScreen | Design, dark mode, language per app |
 | Android Image Cropper | Profile photo |
+| sherpa-onnx, ONNX Runtime | Voice SOS: notices calls for help on the phone itself |
 
 The versions are in [`app/build.gradle.kts`](app/build.gradle.kts) and
 [`gradle/libs.versions.toml`](gradle/libs.versions.toml). The live page runs on Firebase Hosting and uses
@@ -196,7 +199,7 @@ Leaflet with OpenStreetMap. The font is Figtree, the icons are Material Symbols 
 │  • SmsGateway (SMS with real send/delivery results)      │
 │  • LiveLocationSession (Live page on the web)            │
 │  • SmsBatch (Test messages)                              │
-│  • EmergencyPhraseDetector (Voice Keywords)              │
+│  • CallListener (Notices calls for help in the sound)    │
 │  • ShakeDetector (Accelerometer Algorithm)               │
 └────────────────┬────────────────────────────────────────┘
                  │
@@ -206,7 +209,7 @@ Leaflet with OpenStreetMap. The font is Figtree, the icons are Material Symbols 
 │  • SosService (Foreground): shake and power button       │
 │    triggers, and every SOS                               │
 │  • LocationTrackingService (Foreground, manual sharing)  │
-│  • VoiceDetectionService (Foreground, beta)              │
+│  • VoiceService (Foreground, own process, beta)          │
 │  • VideoRecordingService (Foreground)                    │
 │  • BootReceiver, Watchdog (Turn protection back on)      │
 └────────────────┬────────────────────────────────────────┘
@@ -272,10 +275,38 @@ SosService.trigger(context, SosTrigger.SHAKE); // or BUTTON, POWER_BUTTON, VOICE
 
 ### 4. Voice (beta)
 
-**Location:** `VoiceDetectionService.java` in the background, `ui/VoiceFragment.java` while its screen is open
+**Location:** `voice/VoiceService.java` in the background, `ui/VoiceFragment.java` for its screen
 
-It listens for sound, then uses the phone's speech recognition to look for a phrase such as "help" or
-"বাঁচাও". It is off by default: it can miss a real call for help, and normal talk can set it off.
+Two calls for help within 8 seconds start the countdown, and then there are at least 5 seconds to cancel.
+The phone listens by itself with [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), for one language at
+a time. No sound is recorded or sent. It is off by default. When somebody turns it on, the app loads a
+voice file, once, from the release
+[`voice-files-1`](https://github.com/humayun2000444/Nirvoy/releases/tag/voice-files-1): 23 MB for Bangla,
+55 MB for English.
+
+| | Bangla | English |
+|---|---|---|
+| **Calls** | "আমাকে বাঁচাও!", "আমাকে বাঁচান!", "বাঁচাও!", "বাঁচান!", "সাহায্য করুন!" | "Help me!", "Help!", "Save me!" |
+| **Two calls start the countdown, quiet room** | 98% | 98% |
+| **Two calls, in noise** (voices, a street, in a pocket) | 85% | 64% |
+| **Four calls, quiet room / in noise** | 98% / 94% | 98% / 80% |
+| **Two calls in one breath, quiet room** | "আমাকে বাঁচাও!" 100%, "বাঁচাও!" 50% | "Help me!" 95%, "Help!" 48% |
+| **One single call starts it by mistake** | 1% | 1% |
+| **Wrong alarms in 15 hours of normal talk** | 0 | 1 |
+
+These numbers come from a computer: 5,200 sounds with calls by artificial voices, mixed with noise, and the
+talk from recorded meetings and texts read aloud. Nobody has measured it on a phone yet. A real voice, in fear
+and from inside a bag, is harder to understand.
+
+The calls are in `app/src/main/assets/voice`. The lines with `@NO_CALL` are sentences in which people say
+these words without calling for help, such as "to help you", "দেশ বাঁচাও" or "বাঁচানো". The engine recognises
+them, but never reports them. The English word "help" is left out in Bangla: there it was rarely understood, and
+"হেল্পার" or "হেল্পলাইন" set it off.
+
+The engine works in steps of 0.64 (Bangla) or 1.28 seconds (English). Whether it understands a call depends on
+where in its steps the call is. So after a call, it takes a second look at the last seconds and at the next
+ones, with shifted steps (`SherpaEar`). It can also report the same call several times, so every loud moment
+counts only once (`CallFinder`).
 
 ---
 
@@ -381,7 +412,6 @@ Nirvoy/
 │   │   ├── NirvoyApp.java                   # App start-up
 │   │   ├── LocationTrackingService.java     # Location sharing started by hand
 │   │   ├── VideoRecordingService.java       # Video in the background
-│   │   ├── VoiceDetectionService.java       # Voice SOS (beta)
 │   │   ├── ShakeDetector.java               # Tells shaking from other movements
 │   │   ├── BootReceiver.java                # Turns the protection on after a restart
 │   │   ├── account/                         # Welcome, login, signup, guests, deletion
@@ -405,7 +435,19 @@ Nirvoy/
 │   │   │   ├── Readiness.java               # Would an SOS work right now?
 │   │   │   ├── Watchdog.java                # Notices when the phone has stopped the protection
 │   │   │   └── ...
+│   │   ├── voice/                           # Voice SOS
+│   │   │   ├── VoiceSos.java                # On or off, and in which language
+│   │   │   ├── VoiceService.java            # Listens in the background, in a process of its own
+│   │   │   ├── CallListener.java            # From the microphone to a call for help
+│   │   │   ├── SoundGate.java, CallRule.java # When to listen, and when to start an SOS
+│   │   │   ├── SherpaEar.java               # The engine that understands the calls
+│   │   │   ├── CallFinder.java              # Counts every call only once
+│   │   │   ├── VoiceFiles.java              # Loads the file for a language, once
+│   │   │   └── ...
 │   │   └── helper/                          # Languages, countries, phone numbers, times, phone makers
+│   ├── assets/
+│   │   ├── voice/                           # The calls to listen for
+│   │   └── licenses/                        # Licences of the works in the app
 │   └── res/
 │       ├── values/, values-bn/              # English and Bangla texts, colors, styles
 │       ├── values-night/                    # Colors of the dark mode
@@ -453,7 +495,8 @@ Picking an emergency contact needs no permission: the user hands over a single n
 <service android:name=".LocationTrackingService"
          android:foregroundServiceType="location" />
 
-<service android:name=".VoiceDetectionService"
+<service android:name=".voice.VoiceService"
+         android:process=":voice"
          android:foregroundServiceType="microphone" />
 
 <service android:name=".sos.SosService"
@@ -559,13 +602,13 @@ Google Play, and what to do before and after the first upload.
 
 ## 📊 Testing & Performance
 
-More than 160 tests run on the computer, without a phone: the SOS engine, the texts of the SMS, the
+More than 200 tests run on the computer, without a phone: the SOS engine, the texts of the SMS, the
 emergency numbers, and every screen, also with a check for screen readers.
 
 | Metric | Value |
 |--------|-------|
-| **Download from Google Play** | about 3 MB |
-| **APK Size** (release, all phones) | 3.9 MB |
+| **Download from Google Play** | about 14 MB, of which 10 MB are for Voice SOS |
+| **APK Size** (release, all phones) | 24 MB |
 
 The team measured these with version 1, and nobody has repeated them since: 0.8 to 2.1 seconds until an
 SOS is sent, a location within 8 to 15 meters in cities, about 18% battery per day with all services on,
@@ -630,7 +673,7 @@ We welcome contributions! Please:
 
 - **Email:** shraboni.diit@gmail.com
 - **Project Type:** Educational/Research
-- **Version:** 3.0.0
+- **Version:** 3.1.0
 - **Last Updated:** December 2026
 
 ---
@@ -680,7 +723,7 @@ services (911, 112, etc.) when in immediate danger.
 
 ---
 
-**Version 3.0.0** | **Last Updated: December 2026**
+**Version 3.1.0** | **Last Updated: December 2026**
 
 Made with ❤️ for a safer world
 

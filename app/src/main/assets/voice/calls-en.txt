@@ -1,0 +1,47 @@
+▁He l p ▁me :1.5 #0.02 @HELP_ME
+▁help ▁me :1.5 #0.02 @HELP_ME
+▁S a ve ▁me :1.5 #0.02 @SAVE_ME
+▁sa ve ▁me :1.5 #0.02 @SAVE_ME
+▁He l p :1.5 #0.02 @HELP
+▁help :1.5 #0.02 @HELP
+▁to ▁help :1.5 #2.0 @NO_CALL
+▁the ▁help :1.5 #2.0 @NO_CALL
+▁some ▁help :1.5 #2.0 @NO_CALL
+▁any ▁help :1.5 #2.0 @NO_CALL
+▁of ▁help :1.5 #2.0 @NO_CALL
+▁will ▁help :1.5 #2.0 @NO_CALL
+▁can ▁help :1.5 #2.0 @NO_CALL
+▁you ▁help :1.5 #2.0 @NO_CALL
+▁could ▁help :1.5 #2.0 @NO_CALL
+▁would ▁help :1.5 #2.0 @NO_CALL
+▁just ▁help :1.5 #2.0 @NO_CALL
+▁a ▁help :1.5 #2.0 @NO_CALL
+▁be ▁help :1.5 #2.0 @NO_CALL
+▁I ▁help :1.5 #2.0 @NO_CALL
+▁might ▁help :1.5 #2.0 @NO_CALL
+▁and ▁help :1.5 #2.0 @NO_CALL
+▁that ▁help :1.5 #2.0 @NO_CALL
+▁really ▁help :1.5 #2.0 @NO_CALL
+▁more ▁help :1.5 #2.0 @NO_CALL
+▁your ▁help :1.5 #2.0 @NO_CALL
+▁my ▁help :1.5 #2.0 @NO_CALL
+▁for ▁help :1.5 #2.0 @NO_CALL
+▁not ▁help :1.5 #2.0 @NO_CALL
+▁this ▁help :1.5 #2.0 @NO_CALL
+▁no ▁help :1.5 #2.0 @NO_CALL
+▁with ▁help :1.5 #2.0 @NO_CALL
+▁T o ▁help :1.5 #2.0 @NO_CALL
+' t ▁help :1.5 #2.0 @NO_CALL
+▁C an ▁I ▁help :1.5 #2.0 @NO_CALL
+▁you ▁help ▁me :1.5 #2.0 @NO_CALL
+▁will ▁help ▁me :1.5 #2.0 @NO_CALL
+▁he l me t :1.5 #2.0 @NO_CALL
+▁He l me t :1.5 #2.0 @NO_CALL
+▁L et ▁me ▁help :1.5 #2.0 @NO_CALL
+▁let ▁me ▁help :1.5 #2.0 @NO_CALL
+▁The ▁help :1.5 #2.0 @NO_CALL
+▁so ▁help :1.5 #2.0 @NO_CALL
+▁very ▁help :1.5 #2.0 @NO_CALL
+▁was ▁help :1.5 #2.0 @NO_CALL
+▁quite ▁help :1.5 #2.0 @NO_CALL
+ly ▁help :1.5 #2.0 @NO_CALL
