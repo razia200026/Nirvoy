@@ -6,7 +6,7 @@
 
 [![Android](https://img.shields.io/badge/Platform-Android-green.svg)](https://www.android.com/)
 [![API](https://img.shields.io/badge/API-24%2B-brightgreen.svg?style=flat)](https://android-arsenal.com/api?level=24)
-[![Version](https://img.shields.io/badge/Version-3.1.0-blue.svg)](https://github.com/humayun2000444/Nirvoy/releases)
+[![Version](https://img.shields.io/badge/Version-3.1.1-blue.svg)](https://github.com/humayun2000444/Nirvoy/releases)
 [![License](https://img.shields.io/badge/License-Educational-orange.svg)](LICENSE)
 
 </div>
@@ -379,7 +379,8 @@ sh gradlew testDebugUnitTest
 ```
 
 Release builds (`assembleRelease`, or `bundleRelease` for Google Play) are only signed on a computer that has the key, in a folder
-`Nirvoy-signing-key` next to the project. Android does not install unsigned builds.
+`Nirvoy-signing-key` next to the project. Android does not install unsigned builds. The signed APK carries the
+signatures v1, v2 and v3, because some phones, such as vivo, refuse an APK without v1.
 
 ### Step 4: Install APK
 
@@ -673,7 +674,7 @@ We welcome contributions! Please:
 
 - **Email:** shraboni.diit@gmail.com
 - **Project Type:** Educational/Research
-- **Version:** 3.1.0
+- **Version:** 3.1.1
 - **Last Updated:** December 2026
 
 ---
@@ -723,7 +724,7 @@ services (911, 112, etc.) when in immediate danger.
 
 ---
 
-**Version 3.1.0** | **Last Updated: December 2026**
+**Version 3.1.1** | **Last Updated: December 2026**
 
 Made with ❤️ for a safer world
 

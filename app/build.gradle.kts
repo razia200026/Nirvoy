@@ -19,8 +19,8 @@ android {
         applicationId = "com.nirvoy.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 4
-        versionName = "3.1.0"
+        versionCode = 5
+        versionName = "3.1.1"
     }
 
     androidResources {
@@ -42,6 +42,11 @@ android {
                 storePassword = key.getProperty("storePassword")
                 keyAlias = key.getProperty("keyAlias")
                 keyPassword = key.getProperty("keyPassword")
+                // v2 is enough for Android. But the installers of some phones, such as vivo, look for the old v1 too.
+                // Without it they refuse the app: "The APK is missing the developer certificate."
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
             }
         }
     }
